@@ -73,7 +73,7 @@ function ComparadorFavoritos({ lista }: { lista: Propiedad[] }) {
     },
     { label: "Operación", valor: (p) => labelOperacion(p.tipo_operacion) },
     { label: "Tipo", valor: (p) => p.tipo_propiedad || "—" },
-    { label: "Zona", valor: (p) => [p.barrio, p.ciudad].filter(Boolean).join(", ") || "—" },
+    { label: "Zona", valor: (p) => [...new Set([p.barrio, p.ciudad].filter(Boolean))].join(", ") || "—" },
     { label: "Ambientes", valor: (p) => num(p.ambientes) },
     { label: "Dormitorios", valor: (p) => num(p.dormitorios) },
     { label: "Baños", valor: (p) => num(p.banos) },
@@ -83,6 +83,8 @@ function ComparadorFavoritos({ lista }: { lista: Propiedad[] }) {
     { label: "Antigüedad", valor: (p) => textoAntiguedad(p) ?? "—" },
     { label: "Expensas", valor: (p) => (p.expensas ? `${formatPrecio(p.expensas, "ARS")}/mes` : "—") },
   ];
+  // Una fila sin el dato en NINGUNA (dos terrenos no tienen baños) es ruido: no se muestra.
+  const conDato = filas.filter((fila) => lista.some((p, i) => fila.valor(p, i) !== "—"));
 
   return (
     <section className="doc-avoid mb-10" aria-labelledby="comparar-titulo" style={{ color: INK }}>
@@ -116,7 +118,7 @@ function ComparadorFavoritos({ lista }: { lista: Propiedad[] }) {
             </tr>
           </thead>
           <tbody>
-            {filas.map((f) => (
+            {conDato.map((f) => (
               <tr key={f.label} style={{ borderTop: `1px solid ${LINE}` }}>
                 <th scope="row" className="py-2 pr-3 text-left align-top font-normal" style={{ color: MUTE }}>
                   {f.label}
