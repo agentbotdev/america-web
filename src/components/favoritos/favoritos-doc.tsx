@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -9,7 +9,7 @@ import { useFavorites, useHydratedFavorites } from "./favorites-store";
 import { AGENCIA } from "@/data/agencia";
 import { mensajeFavoritos, mensajePropiedad, waLink } from "@/lib/whatsapp";
 import { formatPrecio, formatM2, formatSuperficie, textoAntiguedad, tituloPropiedad, labelOperacion } from "@/lib/format";
-import type { Propiedad } from "@/types";
+import type { Moneda, Propiedad } from "@/types";
 
 /* Paleta del documento imprimible. Va con HEX literales (no tokens CSS) porque
    el PDF debe imprimirse igual en cualquier navegador, sin depender del tema.
@@ -25,6 +25,112 @@ function precioDoc(p: Propiedad): string {
   if (!p.precio_visible || p.precio == null) return "Consultar";
   const base = formatPrecio(p.precio, p.moneda ?? "USD");
   return p.tipo_operacion === "alquiler" ? `${base}/mes` : base;
+}
+
+/* ------------------------------------------------------------------ */
+/*  I18 (rediseño 2.6): las elegidas lado a lado, arriba de las hojas.  */
+/*  Solo datos comparables. El precio por m² más bajo se marca, pero    */
+/*  solo entre las de la misma moneda y operación (si no, engaña).     */
+/* ------------------------------------------------------------------ */
+function supComparable(p: Propiedad): number | null {
+  const m = p.superficie_cubierta ?? p.metros_cubiertos ?? p.superficie_total;
+  return m && m > 0 ? m : null;
+}
+
+function precioPorM2(p: Propiedad): { valor: number; moneda: Moneda } | null {
+  const m = supComparable(p);
+  if (!p.precio_visible || p.precio == null || !m) return null;
+  return { valor: p.precio / m, moneda: p.moneda ?? "USD" };
+}
+
+function ComparadorFavoritos({ lista }: { lista: Propiedad[] }) {
+  const porM2 = lista.map(precioPorM2);
+  const grupos = new Map<string, number[]>();
+  porM2.forEach((x, i) => {
+    if (!x) return;
+    const k = `${x.moneda}|${lista[i].tipo_operacion}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), i]);
+  });
+  const masBajo = new Set<number>();
+  for (const idx of grupos.values()) {
+    if (idx.length < 2) continue;
+    const min = Math.min(...idx.map((i) => porM2[i]!.valor));
+    idx.forEach((i) => { if (porM2[i]!.valor === min) masBajo.add(i); });
+  }
+  const num = (n: number | null | undefined) => (n ? String(n) : "—");
+  const filas: { label: string; valor: (p: Propiedad, i: number) => ReactNode }[] = [
+    { label: "Precio", valor: (p) => precioDoc(p) },
+    {
+      label: "Precio por m²",
+      valor: (_, i) => {
+        const x = porM2[i];
+        if (!x) return "—";
+        const texto = `${formatPrecio(x.valor, x.moneda)}/m²`;
+        return masBajo.has(i)
+          ? <span style={{ color: BRAND, fontWeight: 700 }}>{texto} · el más bajo</span>
+          : texto;
+      },
+    },
+    { label: "Operación", valor: (p) => labelOperacion(p.tipo_operacion) },
+    { label: "Tipo", valor: (p) => p.tipo_propiedad || "—" },
+    { label: "Zona", valor: (p) => [p.barrio, p.ciudad].filter(Boolean).join(", ") || "—" },
+    { label: "Ambientes", valor: (p) => num(p.ambientes) },
+    { label: "Dormitorios", valor: (p) => num(p.dormitorios) },
+    { label: "Baños", valor: (p) => num(p.banos) },
+    { label: "Cocheras", valor: (p) => num(p.cocheras) },
+    { label: "Superficie", valor: (p) => formatSuperficie(p.superficie_total ?? p.superficie_cubierta ?? p.metros_cubiertos, p.tipo_propiedad) ?? "—" },
+    { label: "Sup. cubierta", valor: (p) => formatM2(p.superficie_cubierta) ?? "—" },
+    { label: "Antigüedad", valor: (p) => textoAntiguedad(p) ?? "—" },
+    { label: "Expensas", valor: (p) => (p.expensas ? `${formatPrecio(p.expensas, "ARS")}/mes` : "—") },
+  ];
+
+  return (
+    <section className="doc-avoid mb-10" aria-labelledby="comparar-titulo" style={{ color: INK }}>
+      <h2 id="comparar-titulo" className="text-lg font-bold">Comparalas lado a lado</h2>
+      <p className="mt-0.5 text-sm" style={{ color: MUTE }}>
+        Lo mismo de cada una en la misma fila. Abajo, la hoja completa de cada propiedad.
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[520px] border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className="w-[120px]" />
+              {lista.map((p) => {
+                const foto = p.fotos.find((x) => x.es_portada) ?? p.fotos[0];
+                return (
+                  <th key={p.id} scope="col" className="px-2 pb-3 text-left align-top font-semibold">
+                    <div
+                      className="relative mb-2 aspect-[4/3] overflow-hidden rounded-xl"
+                      style={{ background: "#faf7ed", border: `1px solid ${LINE}` }}
+                    >
+                      {foto?.url ? (
+                        <Image src={foto.url} alt={foto.alt || tituloPropiedad(p)} fill sizes="200px" className="object-cover" />
+                      ) : null}
+                    </div>
+                    <Link href={`/propiedad/${p.slug}`} className="line-clamp-2 leading-snug hover:underline">
+                      {tituloPropiedad(p)}
+                    </Link>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={f.label} style={{ borderTop: `1px solid ${LINE}` }}>
+                <th scope="row" className="py-2 pr-3 text-left align-top font-normal" style={{ color: MUTE }}>
+                  {f.label}
+                </th>
+                {lista.map((p, i) => (
+                  <td key={p.id} className="px-2 py-2 align-top tabular-nums">{f.valor(p, i)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -326,6 +432,8 @@ export function FavoritosDoc() {
             <p>{a.ciudad}</p>
           </div>
         </header>
+
+        {!solo && lista.length >= 2 && <ComparadorFavoritos lista={lista} />}
 
         {lista.map((p) => (
           <PropiedadHoja key={p.id} p={p} />
