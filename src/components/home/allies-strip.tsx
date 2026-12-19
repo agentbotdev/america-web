@@ -99,7 +99,7 @@ export function AlliesStrip() {
     // Sin banda ni bordes: fondo uniforme con el resto de la página.
     <section className="py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <p className="text-center text-xs font-medium uppercase tracking-[0.28em] text-muted-foreground">
+        <p className="text-center text-[11px] font-black uppercase tracking-[0.28em] text-muted-foreground">
           Respaldo institucional y portales
         </p>
         <p className="mx-auto mt-2 max-w-md text-balance text-center text-sm text-muted-foreground">

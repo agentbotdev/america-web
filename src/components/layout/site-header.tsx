@@ -67,7 +67,7 @@ function Logo() {
       href="/"
       aria-label={AGENCIA.nombre}
       data-logo-header
-      className="group flex h-7 w-[51px] shrink-0 items-center justify-center rounded-md transition-colors md:h-10 md:w-[73px]"
+      className="group flex h-7 w-[51px] shrink-0 items-center justify-center rounded-[10px] transition-colors md:h-10 md:w-[73px]"
     >
       {/* width/height = el tamaño MÁS GRANDE al que se muestra (73x40 en la compu), no el
           del archivo: con 720 de ancho Next precargaba con prioridad una versión de 1920px
@@ -128,22 +128,18 @@ export function SiteHeader() {
   }, [esHome]);
 
   return (
-    // Header SÓLIDO, sin `backdrop-filter` — por dos razones que ya se pagaron:
-    // 1) Un fondo translúcido dejaba ver el contenido sangrando por debajo al
-    //    scrollear (se corrigió en el commit m6jUQbY con fondo sólido).
-    // 2) Al ser sticky, su backdrop-filter obligaba a recomponer todo lo que
-    //    pasa por detrás en CADA frame: era el mayor costo de scroll de la web.
-    // Sólido resuelve las dos de una: se ve mejor y no cuesta nada.
-    // Hairline inferior: en el lenguaje sobrio el borde fino ES la estructura.
-    // (No es el caso de los "cortes" que marcó el cliente — aquello eran bandas
-    // de color distinto entre secciones, no una línea de 1px bajo el header.)
+    // REDISEÑO 2.6: barra de VIDRIO (`.barra-vidrio`: crema al 78% + blur). Antes
+    // era sólida para evitar que el contenido "sangrara" por debajo y para no
+    // pagar un backdrop-filter en un sticky; el lenguaje del CRM pide el blur y
+    // el costo se acota: es UN solo elemento, y sobre el hero (donde la foto
+    // pasa por detrás) globals.css lo apaga junto con el fondo.
     // `data-site-header`: el hero de la home mide este alto para dejarle lugar al título.
     // En la home el CSS lo pasa a `fixed` (fuera del flujo, así el hero arranca en el borde
     // de arriba) y transparente mientras no tenga `data-solido`; en el resto, `sticky`.
     <header
       data-site-header
       data-solido={(esHome && !sobreHero) || undefined}
-      className="sticky top-0 z-50 border-b border-foreground/[0.07] bg-background transition-colors duration-300"
+      className="barra-vidrio sticky top-0 z-50 border-b border-foreground/[0.07] transition-colors duration-300"
     >
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-1.5 px-3 sm:px-6 md:h-16 md:gap-4 lg:px-8">
         <Logo />
@@ -160,7 +156,9 @@ export function SiteHeader() {
               key={l.href}
               href={l.href}
               aria-current={isActive(pathname, l.href) ? "page" : undefined}
-              className="inline-flex h-8 min-w-0 flex-auto items-center justify-center gap-1 rounded-md border border-brand/40 bg-white px-1 text-xs font-semibold text-brand-text shadow-sm transition-colors hover:border-brand hover:bg-brand hover:text-brand-foreground min-[390px]:px-1.5"
+              data-acceso-movil
+              // `before:`: la caja se ve de 36px pero el área de toque llega a 44px.
+              className="relative inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-[10px] bg-white/85 px-1 text-xs font-semibold text-brand-text shadow-[inset_0_0_0_1px_rgba(174,1,1,0.22)] transition-colors before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:bg-brand hover:text-brand-foreground min-[390px]:px-1.5"
             >
               <l.icon className="hidden size-3.5 shrink-0 min-[440px]:block" aria-hidden />
               <span className="truncate">{l.corto}</span>
@@ -219,7 +217,7 @@ export function SiteHeader() {
                 como un botón y el área táctil pasa de 40 a 44px. */}
             <SheetTrigger
               aria-label="Abrir menú"
-              className="inline-flex size-9 items-center justify-center rounded-md border border-foreground/15 bg-white text-foreground shadow-sm transition-colors hover:border-foreground/30 lg:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-[13px] bg-white/85 text-foreground shadow-[inset_0_0_0_1px_rgba(40,20,16,0.1)] transition-colors hover:bg-white lg:hidden"
             >
               <Menu className="size-6" strokeWidth={2.25} />
             </SheetTrigger>
@@ -259,7 +257,7 @@ export function SiteHeader() {
                           href={item.href}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "rounded-xl px-4 py-3 text-base font-medium transition-colors",
+                            "rounded-[13px] px-4 py-3 text-base font-medium transition-colors",
                             active
                               ? "bg-secondary text-foreground"
                               : "text-muted-foreground hover:bg-secondary hover:text-foreground",

@@ -128,7 +128,7 @@ function SelectPanel({
         name={name}
         defaultValue=""
         aria-label={aria}
-        className="h-11 w-full appearance-none rounded-md border border-foreground/15 bg-white pl-3.5 pr-9 text-sm text-foreground outline-none transition focus:border-brand"
+        className="h-11 w-full appearance-none rounded-[13px] border-0 bg-white/90 pl-3.5 pr-9 text-sm text-foreground shadow-[inset_0_0_0_1px_rgba(40,20,16,0.12)] outline-none transition focus:shadow-[inset_0_0_0_2px_var(--brand)]"
       >
         <option value="">{placeholder}</option>
         {opciones.map((o) => (
@@ -454,7 +454,7 @@ export function Hero({ tipos = [], ciudades = [] }: { tipos?: string[]; ciudades
                 className="hero-in hero-buscador flex size-full flex-col justify-center gap-2 p-[4%] text-left"
                 style={{ "--i": 2 } as React.CSSProperties}
               >
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-800">
+                <p className="font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-foreground">
                   Encontrá tu propiedad
                 </p>
                 <div role="tablist" aria-label="Tipo de operación" className="flex flex-wrap gap-1.5">
@@ -468,10 +468,11 @@ export function Hero({ tipos = [], ciudades = [] }: { tipos?: string[]; ciudades
                         aria-selected={activa}
                         onClick={() => setOperacion(op.value)}
                         className={
-                          "h-9 rounded-md border px-4 text-sm font-semibold transition " +
+                          // `before:`: caja de 36px, área de toque de 44px.
+                          "relative h-9 rounded-[13px] border px-4 text-sm font-semibold transition before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] " +
                           (activa
-                            ? "border-brand bg-brand text-brand-foreground"
-                            : "border-foreground/15 bg-white/85 text-muted-foreground hover:border-brand/50 hover:text-foreground")
+                            ? "liquido border-transparent bg-brand text-brand-foreground"
+                            : "border-foreground/10 bg-white/85 text-muted-foreground hover:border-brand/40 hover:text-foreground")
                         }
                       >
                         {op.label}
@@ -490,7 +491,7 @@ export function Hero({ tipos = [], ciudades = [] }: { tipos?: string[]; ciudades
                   <SelectPanel name="q" aria="Ubicación" placeholder="Ubicación" opciones={ciudades} />
                   <button
                     type="submit"
-                    className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand px-7 text-sm font-bold uppercase tracking-wide text-brand-foreground transition hover:brightness-110 active:scale-[0.98] @md:col-span-1"
+                    className="liquido col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-[13px] bg-brand px-7 text-sm font-bold uppercase tracking-wide text-brand-foreground transition hover:brightness-110 active:scale-[0.98] @md:col-span-1"
                   >
                     <Search className="size-4" aria-hidden />
                     Buscar
@@ -545,9 +546,11 @@ export function Hero({ tipos = [], ciudades = [] }: { tipos?: string[]; ciudades
               </span>
               {/* Con mucha sombra (Nacho, 08/10): dos sombras, una corta que marca el borde
                   de la letra y una larga y difusa que la despega del cielo, que es claro.
-                  En minúscula normal (09/10: se probó todo en mayúsculas y pidió volver). */}
+                  En minúscula normal (09/10: se probó todo en mayúsculas y pidió volver).
+                  Rediseño 2.6: 56px de tope y 30px en el celular (8cqw a 375px), Sora
+                  semibold con tracking -0.045em. */}
               <h1
-                className="hero-in mt-3 text-balance text-[min(3.75rem,6.5cqh,9cqw)] font-bold leading-[1.06] text-white [text-shadow:0_2px_3px_rgb(0_0_0/0.55),0_6px_28px_rgb(0_0_0/0.65)]"
+                className="hero-in mt-3 text-balance text-[min(3.5rem,6.5cqh,8cqw)] font-semibold leading-[1.04] tracking-[-0.045em] text-white [text-shadow:0_2px_3px_rgb(0_0_0/0.55),0_6px_28px_rgb(0_0_0/0.65)]"
                 style={{ "--i": 1 } as React.CSSProperties}
               >
                 Tu próxima propiedad

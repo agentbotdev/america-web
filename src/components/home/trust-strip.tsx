@@ -16,7 +16,7 @@ export function TrustStrip() {
     // Sin border-y ni fondo propio: el fondo de la página es UN color uniforme
     // (feedback del cliente: las líneas entre secciones se leían como "cortes").
     <section className="py-8">
-      <p className="mb-5 text-center text-xs font-medium uppercase tracking-[0.28em] text-muted-foreground">
+      <p className="mb-5 text-center text-[11px] font-black uppercase tracking-[0.28em] text-muted-foreground">
         Por qué elegirnos
       </p>
 
@@ -28,9 +28,9 @@ export function TrustStrip() {
         {ITEMS.map((it) => (
           <li
             key={it.title}
-            className="card-premium flex items-center gap-2.5 whitespace-nowrap rounded-xl px-4 py-2.5"
+            className="card-premium flex items-center gap-2.5 whitespace-nowrap rounded-[20px] px-4 py-2.5"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/12 text-brand ring-1 ring-brand/25">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-brand/10 text-brand ring-1 ring-brand/20">
               <it.icon className="size-4" />
             </span>
             <div>

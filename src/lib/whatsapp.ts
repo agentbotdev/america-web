@@ -82,3 +82,58 @@ export function mensajeFavoritos(agencia: Agencia, propiedades: Propiedad[]) {
     `¿Cuáles siguen disponibles? ¿Cuál me conviene según lo que busco?`
   );
 }
+
+/** Datos mínimos de una propiedad para armar mensajes (viajan al cliente sin la ficha entera). */
+export interface DatosVisita {
+  titulo: string;
+  referencia?: string | null;
+  ubicacion?: string;
+  url: string;
+}
+
+export interface PedidoVisita {
+  nombre: string;
+  /** "En la inmobiliaria" o "En la propiedad". */
+  lugar: string;
+  /** Día elegido ya formateado (dd/mm/aaaa) o vacío si no eligió. */
+  dia: string;
+  /** Franja preferida (ej. "Mañana"). */
+  franja: string;
+}
+
+/** I19 v1 — "Quiero visitarla": mensaje armado para WhatsApp. No se guarda en la base. */
+export function mensajeVisita(agencia: Agencia, d: DatosVisita, v: PedidoVisita) {
+  return (
+    `¡Hola ${agencia.nombre}! 👋 Soy ${v.nombre} y quiero visitar esta propiedad:\n\n` +
+    `🏠 *${d.titulo}*` +
+    (d.referencia ? ` · Ref. ${d.referencia}` : "") +
+    `\n` +
+    (d.ubicacion ? `📍 ${d.ubicacion}\n` : "") +
+    `🔗 ${d.url}\n\n` +
+    `📌 Visita: ${v.lugar.toLowerCase()}\n` +
+    `🗓️ Día: ${v.dia || "a coordinar"}\n` +
+    `🕐 Horario: ${v.franja.toLowerCase()}\n\n` +
+    `Entiendo que la visita queda sujeta a que el asesor la confirme. ¿Coordinamos?`
+  );
+}
+
+export interface PedidoAviso {
+  zona: string;
+  presupuesto: string;
+  ambientes: string;
+  nombre: string;
+  /** Contexto del catálogo, si lo hay (ej. "Casa en venta"). */
+  contexto?: string;
+}
+
+/** I25 v1 — "Avisame cuando entre algo así": la búsqueda armada para WhatsApp. No se guarda en la base. */
+export function mensajeAviso(agencia: Agencia, a: PedidoAviso) {
+  return (
+    `¡Hola ${agencia.nombre}! 👋 Soy ${a.nombre}. No encontré en la web lo que busco y quiero que me avisen cuando entre algo así:\n\n` +
+    (a.contexto ? `🏠 ${a.contexto}\n` : "") +
+    `📍 Zona: ${a.zona}\n` +
+    `💰 Presupuesto: ${a.presupuesto || "a conversar"}\n` +
+    `🛏️ Ambientes: ${a.ambientes || "indistinto"}\n\n` +
+    `¿Me avisan cuando haya algo?`
+  );
+}

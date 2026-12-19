@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Onest, Sora, Geist_Mono } from "next/font/google";
 // `MotionConfig` se eliminó: existía para forzar `reducedMotion="never"` sobre
 // todo el árbol y evitar un hydration mismatch de motion. Ya no hace falta —
 // hero, deck, reveals, contadores, tilt y el proceso corren en CSS, donde la
@@ -20,11 +20,12 @@ import { AGENCIA } from "@/data/agencia";
 import { SITE_URL as SITE } from "@/lib/site";
 const SITE_URL = SITE;
 
-const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"], display: "swap" });
+// REDISEÑO 2.6 (lenguaje del CRM): Onest para el cuerpo (reemplaza a Geist),
+// Sora para los títulos (globals.css: `--font-heading: var(--font-sora)`).
+// Las dos son variables: no hace falta declarar pesos.
+const onest = Onest({ variable: "--font-sans", subsets: ["latin"], display: "swap" });
+const sora = Sora({ variable: "--font-sora", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"], display: "swap" });
-// VERSIÓN 2 ("Apple"): sin fuente de títulos aparte — los headings usan Geist
-// vía `--font-heading: var(--font-sans)` en globals.css. Una sola familia,
-// jerarquía por peso/tamaño/tracking.
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -80,10 +81,10 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-// Web CLARA: la barra del navegador (mobile) acompaña con el marfil del fondo.
+// Web CLARA: la barra del navegador (mobile) acompaña con el crema del fondo.
 // `colorScheme: light` evita que el navegador auto-oscurezca.
 export const viewport: Viewport = {
-  themeColor: "#fcfbf8",
+  themeColor: "#f8f4f0",
   colorScheme: "light",
 };
 
@@ -93,7 +94,7 @@ export default function RootLayout({
   return (
     <html
       lang="es-AR"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${onest.variable} ${sora.variable} ${geistMono.variable}`}
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col" style={brandStyle(AGENCIA)}>

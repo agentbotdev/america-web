@@ -18,12 +18,10 @@
   --color-success: var(--success);
 
   --font-sans: var(--font-sans);
-  /* VERSIÓN 2 ("Apple"): los títulos usan la MISMA sans del cuerpo (Geist,
-     prima hermana de SF Pro). La jerarquía la dan tamaño, peso y tracking
-     apretado — no un cambio de familia. El `.wordmark` NO se toca: su
-     var(--font-heading) cruda ya no existe y cae al fallback Georgia, así
-     el menú sigue evocando la serif del logo. */
-  --font-heading: var(--font-sans);
+  /* REDISEÑO 2.6 (lenguaje del CRM): títulos en Sora, texto en Onest (ver
+     layout.tsx). `--font-sans` la define Onest; `--font-sora` la define Sora.
+     El `.wordmark` hereda Sora a través de var(--font-heading). */
+  --font-heading: var(--font-sora);
   --font-mono: var(--font-mono);
 
   /* Paleta de datos como utilidades (`bg-chart-3`, `text-chart-2`, …). */
@@ -60,107 +58,104 @@
   --animate-aurora: aurora 18s ease-in-out infinite;
 }
 
-/* LENGUAJE VISUAL 2026-09: "editorial inmobiliaria" — sobrio, elegante, formal.
-   Reemplaza al tema anterior (fondo crema #f6e7a5 a pantalla completa + glass
-   + pills) por decisión del cliente: "no parece una inmobiliaria".
-   Bases del nuevo sistema:
-     · Fondo MARFIL casi blanco; el color de marca vive en acentos, no en el fondo.
-     · Superficies SÓLIDAS (blanco) con borde fino y sombra cálida suave — sin
-       backdrop-filter (bonus: desaparece el filtro más caro de GPU del sitio).
-     · Esquinas apenas redondeadas (--radius 0.4rem): rectangular con canto suave.
-     · Serif editorial en títulos (Fraunces, ver layout.tsx) — como el logo.
-     · Un solo acento saturado: el rojo de marca, administrado con cuentagotas. */
+/* LENGUAJE VISUAL 2026-12 (rediseño 2.6): el del CRM nuevo.
+   Reemplaza al "editorial sobrio" de 2026-09 (superficies blancas sólidas,
+   esquinas chicas, serif). Bases:
+     · Fondo CREMA muy claro; la tinta es casi negra cálida (#14100F).
+     · Superficies de VIDRIO (blanco al 72%) con borde interno de 1px y sombra
+       cálida fina — sin backdrop-filter en las cards (141 en el catálogo);
+       el blur queda solo en la barra de arriba.
+     · Radios grandes: cards 22-28px, botones 13px, chips 10px.
+     · Rojo de marca LÍQUIDO: degradé #F30202 → #AE0101 con un filo de luz
+       arriba. Es acento, no fondo de todo.
+     · Sora en títulos, Onest en el cuerpo. */
 :root {
-  /* 0.4rem → 0.55rem (pedido del cliente: "apenitas más redondeado, en
-     general a todo"): lg = 8.8px, xl ≈ 12.3px, 2xl ≈ 15.8px. */
-  --radius: 0.55rem;
+  /* 1.0156rem = 16.25px: sm = 9.75px (chips), md = 13px (botones),
+     lg = 16px (inputs), xl = 22.75px (cards), 2xl = 29px (paneles grandes). */
+  --radius: 1.0156rem;
 
-  /* VERSIÓN 2 (iteración referencias 28/09): BLANCO cálido casi puro, como
-     las webs que las clientas marcaron de referencia (matiasszpira.com.ar,
-     marascoquirogaprop.com.ar) — ambas trabajan sobre blanco y dejan el color
-     para el acento y las fotos. Contrastes: foreground ≈ 15:1 → AA sobrado. */
-  /* Crema amarillito, el mismo de la web 4 (Nacho, 20/10). */
-  --background: lab(95.041% -1.1985 17.4515);
-  --foreground: oklch(0.218 0 0); /* negro suave: el puro vibra sobre cálido */
+  --background: #f8f4f0;
+  --foreground: #14100f;
 
-  /* Superficies sólidas. El translúcido quedó solo para chips SOBRE FOTO. */
-  --card: oklch(1 0 0);
+  /* Superficies. El vidrio se arma en .card-premium / .panel-glass. */
+  --card: rgba(255, 255, 255, 0.72);
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #fffdfb;
   --popover-foreground: var(--foreground);
 
   /* MARCA AMÉRICA CARDOZO.
      OJO: --brand / --brand-foreground / --brand-text / --accent-warm / --primary
      / --ring se SOBREESCRIBEN en runtime desde data/agencia.ts vía brandStyle()
-     (HEX exactos #f02e19 / #ffffff / #c41f0d / #f7e6a6). Estos oklch son el
-     fallback fiel a esos HEX, para que no haya flash de un color distinto. */
-  --brand: oklch(0.617 0.230 30);            /* ≈ #f02e19 rojo de marca */
-  --brand-foreground: oklch(1 0 0);
-  /* Texto/links en rojo: variante oscurecida que pasa AA sobre marfil/blanco. */
-  --brand-text: oklch(0.527 0.200 30);       /* ≈ #c41f0d */
-  --electric: oklch(0.660 0.222 32);         /* rojo más vivo (hover puntual) */
-  --accent-warm: oklch(0.924 0.084 95);      /* ≈ #f7e6a6 crema de marca — ya
-                                                no es el fondo: es un acento */
-  --whatsapp: oklch(0.55 0.13 150);          /* verde pino: legible en claro */
-  --success: oklch(0.55 0.13 152);
+     (#F30202 / #ffffff / #AE0101 / #FEF2F2). Estos son el fallback idéntico,
+     para que no haya flash de un color distinto. */
+  --brand: #f30202;
+  --brand-foreground: #ffffff;
+  /* Texto/links en rojo: el rojo hondo del CRM (≈7:1 sobre el crema). */
+  --brand-text: #ae0101;
+  --electric: #f30202;
+  --accent-warm: #fef2f2;                    /* rojo suave del CRM */
+  --whatsapp: #14a64f;                       /* verde ok del CRM */
+  --success: #14a64f;
 
   --primary: var(--brand);
   --primary-foreground: var(--brand-foreground);
 
-  /* Superficies secundarias: beige clarísimo — jerarquía sin ensuciar. */
-  --secondary: oklch(0.958 0.012 95);
+  --secondary: rgba(40, 20, 16, 0.045);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.958 0.012 95);
-  --muted-foreground: oklch(0.47 0.015 90); /* gris cálido ≈ 6.9:1 */
-  --accent: oklch(0.945 0.016 95);
+  --muted: rgba(40, 20, 16, 0.045);
+  --muted-foreground: #78706b;               /* gris del CRM (≈4.6:1 sobre crema) */
+  --accent: rgba(40, 20, 16, 0.06);
   --accent-foreground: var(--foreground);
 
-  --destructive: oklch(0.55 0.21 25);
-  /* Hairlines negros translúcidos: el borde fino ES el sistema — reemplaza al
-     filo blanco especular del glass. */
-  --border: oklch(0.218 0.012 90 / 12%);
-  --input: oklch(0.218 0.012 90 / 16%);
+  --destructive: #c8102e;
+  /* Borde fino cálido: el mismo del vidrio del CRM. */
+  --border: rgba(40, 20, 16, 0.09);
+  --input: rgba(40, 20, 16, 0.14);
   --ring: var(--brand);
 
   /* Paleta de datos alineada a la marca. */
-  --chart-1: oklch(0.617 0.230 30);   /* rojo de marca */
-  --chart-2: oklch(0.66 0.17 45);     /* rojo-naranja */
-  --chart-3: oklch(0.78 0.13 85);     /* dorado */
-  --chart-4: oklch(0.55 0.13 152);    /* verde (sólo data positiva) */
-  --chart-5: oklch(0.55 0.02 60);     /* gris neutro cálido */
+  --chart-1: #f30202;
+  --chart-2: #ae0101;
+  --chart-3: #a39b96;
+  --chart-4: #14a64f;
+  --chart-5: #4a4340;
 
-  --sidebar: oklch(0.975 0.008 95);
+  --sidebar: #f8f4f0;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: oklch(0.945 0.016 95);
+  --sidebar-accent: rgba(40, 20, 16, 0.06);
   --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: oklch(0.218 0.012 90 / 10%);
+  --sidebar-border: rgba(40, 20, 16, 0.09);
   --sidebar-ring: var(--brand);
 
-  /* ---------- SUPERFICIES: una sola fuente de verdad ----------
-     El sistema anterior tenía 4 niveles de "glass" (velos, blur, relieve,
-     filo especular). El nuevo tiene UNA receta: blanco + hairline + sombra
-     cálida corta. Los nombres de clase se conservan (.glass, .card-premium,
-     .panel-glass, .glass-float) para no tocar 30 archivos de una — pero lo
-     que pintan es sobrio y sólido. */
-  --surface-border: oklch(0.218 0.012 90 / 10%);
-  --surface-border-strong: oklch(0.218 0.012 90 / 16%);
-  /* Sombra cálida (marrón, no negra): sobre marfil el negro puro ensucia. */
-  --surface-shadow:
-    0 1px 2px rgba(60, 50, 25, 0.05),
-    0 14px 34px -24px rgba(60, 50, 25, 0.28);
-  --surface-shadow-lg:
-    0 1px 2px rgba(60, 50, 25, 0.05),
-    0 22px 48px -28px rgba(60, 50, 25, 0.32);
+  /* Tinta secundaria y gris claro del CRM, por si un componente las necesita. */
+  --ink-2: #4a4340;
+  --gris-claro: #a39b96;
 
-  /* Charcoal de marca para las bandas oscuras (CTA). Sale del negro del logo,
-     entibiado para no chocar con el marfil. */
-  --ink: oklch(0.235 0.008 80);
-  --ink-foreground: oklch(0.965 0.008 95);
+  /* ---------- SUPERFICIES: una sola fuente de verdad ---------- */
+  --surface-border: rgba(40, 20, 16, 0.07);
+  --surface-border-strong: rgba(40, 20, 16, 0.14);
+  /* Vidrio del CRM: borde interno de 1px + sombra cálida fina. */
+  --surface-shadow:
+    inset 0 0 0 1px rgba(40, 20, 16, 0.07),
+    0 14px 30px -18px rgba(80, 20, 10, 0.12);
+  --surface-shadow-lg:
+    inset 0 0 0 1px rgba(40, 20, 16, 0.1),
+    0 22px 44px -22px rgba(80, 20, 10, 0.22);
+
+  /* Rojo líquido. */
+  --brand-liquido: linear-gradient(180deg, #f30202 0%, #ae0101 100%);
+  --brand-liquido-sombra:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 10px 22px -12px rgba(174, 1, 1, 0.55);
+
+  /* Banda oscura (CTA): tinta del CRM, un poco entibiada. */
+  --ink: #14100f;
+  --ink-foreground: #f8f4f0;
 
   /* Alias legacy — quedan llamadas viejas a --glass-bg en componentes. */
-  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-bg: rgba(255, 255, 255, 0.72);
 }
 
 @layer base {
@@ -174,6 +169,8 @@
 
   /* Todos los títulos en MAYÚSCULA (pedido de Nacho, 20/10): secciones, tarjetas y fichas
      de propiedades. Incluye el título del hero (20/10: "falta en mayúscula el título del hero"). */
+  /* Títulos en mayúscula: pedido de Nacho del 20/10 ("todos los títulos en mayúscula", incluido el
+     del hero). El rediseño 2.6 lo mantiene; si se quiere probar sin mayúscula, es esta regla. */
   h1, h2, h3, h4 {
     text-transform: uppercase;
   }
@@ -214,52 +211,84 @@
      tipográfica de Apple: misma familia en todo, jerarquía por peso y tamaño. */
   h1, h2, h3, h4 {
     @apply font-heading font-semibold;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.045em;
     text-wrap: balance;
+  }
+  /* Los títulos chicos (tarjetas, pasos) no necesitan el apretado de los grandes. */
+  h3, h4 {
+    letter-spacing: -0.03em;
   }
   p, li {
     text-wrap: pretty;
   }
 }
 
-/* ---------- Superficies sobrias (los nombres glass son legacy) ---------- */
+/* ---------- Superficies de vidrio (los nombres glass son legacy) ---------- */
 
 /* `.glass` = chips y pastillas, muchas veces SOBRE FOTO: blanco casi opaco con
-   hairline. Sin blur — la opacidad alta ya garantiza la legibilidad. */
+   borde interno. Sin blur — la opacidad alta ya garantiza la legibilidad. */
 .glass,
 .glass-dark {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(26, 26, 26, 0.08);
-  box-shadow: 0 1px 2px rgba(60, 50, 25, 0.08);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 0 0 1px rgba(40, 20, 16, 0.07),
+    0 4px 12px -6px rgba(80, 20, 10, 0.18);
 }
 
-/* Superficie flotante SOBRE CONTENIDO (chatbot, tooltips). Blanco pleno:
+/* Superficie flotante SOBRE CONTENIDO (chatbot, tooltips). Casi opaca:
    flota sobre texto y fotos, cualquier translucidez la vuelve ilegible. */
 .glass-float {
-  background: #ffffff;
-  border: 1px solid var(--surface-border-strong);
+  background: rgba(255, 253, 251, 0.97);
+  border: 0;
+  border-radius: 24px;
   box-shadow: var(--surface-shadow-lg);
 }
 
 /* Panel grande (ficha técnica, cotizador, crédito, filtros). */
 .panel-glass {
   background: var(--card);
-  border: 1px solid var(--surface-border);
+  border: 0;
+  border-radius: 24px;
   box-shadow: var(--surface-shadow);
 }
 
-/* Tarjeta estándar (catálogo, stats, beneficios): blanco sólido, hairline,
-   sombra cálida corta. La elegancia está en lo que NO hace: ni velo, ni blur,
-   ni relieve, ni filo especular. */
+/* Tarjeta estándar (catálogo, stats, beneficios): vidrio sobre el crema, borde
+   interno de 1px y sombra cálida fina. */
 .card-premium {
   background: var(--card);
-  border: 1px solid var(--surface-border);
+  border: 0;
+  border-radius: 24px;
   box-shadow: var(--surface-shadow);
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
 }
 .card-premium:hover {
-  border-color: var(--surface-border-strong);
   box-shadow: var(--surface-shadow-lg);
+}
+
+/* ROJO LÍQUIDO: degradé sutil de #F30202 a #AE0101. Todo `bg-brand` lo lleva
+   (rellenos de marca: botones, nodos, badges). El filo de luz de arriba y la
+   sombra roja suave van en `.liquido`, que se le pone a los botones. */
+.bg-brand,
+.bg-primary {
+  background-image: var(--brand-liquido);
+}
+.hover\:bg-brand:hover,
+.hover\:bg-primary:hover {
+  background-image: var(--brand-liquido);
+}
+.liquido {
+  background-image: var(--brand-liquido);
+  box-shadow: var(--brand-liquido-sombra);
+}
+.liquido:hover {
+  filter: brightness(1.06);
+}
+
+/* Barra de arriba de vidrio (blur). */
+.barra-vidrio {
+  background: rgba(248, 244, 240, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
 }
 
 /* Banda de sección: transparente — el fondo de la página es UN color uniforme
@@ -472,6 +501,8 @@ body:has([data-hero]) [data-site-header] {
 body:has([data-hero]) [data-site-header]:not([data-solido]) {
   border-color: transparent;
   background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: #fff;
 }
 body:has([data-hero]) [data-site-header]:not([data-solido]) [data-nav-escritorio] a {
@@ -486,6 +517,10 @@ body:has([data-hero]) [data-site-header]:not([data-solido]) [data-logo-header] {
   background-color: rgb(255 255 255 / 0.95);
   padding: 3px;
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+}
+/* Los accesos del celular, sobre la foto: vidrio blanco translúcido. */
+body:has([data-hero]) [data-site-header]:not([data-solido]) [data-acceso-movil] {
+  background-color: rgb(255 255 255 / 0.9);
 }
 .hero-capas {
   position: absolute;
@@ -567,8 +602,8 @@ body:has([data-hero]) [data-site-header]:not([data-solido]) [data-logo-header] {
     translate: -50% -50%;
   }
   .hero-buscador {
-    border-radius: var(--radius-lg, 0.5rem);
-    background: #fff;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.92);
     padding: 0.75rem;
     box-shadow: 0 28px 70px -28px rgb(0 0 0 / 0.8);
   }
@@ -649,6 +684,7 @@ body:has([data-hero]) [data-site-header]:not([data-solido]) [data-logo-header] {
   position: absolute;
   left: 0;
   bottom: -0.4rem;
+  border-radius: 2px;
   height: 2px;
   width: 100%;
   background: var(--brand);

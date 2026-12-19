@@ -182,7 +182,7 @@ export function PropiedadesConMapa({
           piso fundido al blanco de la página y esto sigue sin corte. Se probó una banda roja
           con degradé desde el blanco y quedaba feo. */}
       <div className="px-4 pb-8 pt-12 text-center sm:pb-10 sm:pt-16">
-        <h2 id="titulo-propiedades" className="text-3xl font-semibold text-foreground sm:text-4xl">
+        <h2 id="titulo-propiedades" className="text-[30px] font-semibold leading-tight text-foreground">
           Nuestras propiedades
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-balance text-muted-foreground">
@@ -194,7 +194,7 @@ export function PropiedadesConMapa({
           method="get"
           onSubmit={buscar}
           role="search"
-          className="mx-auto mt-7 flex max-w-2xl items-center gap-2 rounded-full border border-foreground/15 bg-white p-1.5 shadow-[0_18px_44px_-24px_rgba(60,45,20,0.45)] transition focus-within:border-brand/60 focus-within:ring-2 focus-within:ring-brand/15"
+          className="mx-auto mt-7 flex max-w-2xl items-center gap-2 rounded-[22px] bg-white/80 p-1.5 shadow-[inset_0_0_0_1px_rgba(40,20,16,0.07),0_14px_30px_-18px_rgba(80,20,10,0.16)] transition focus-within:shadow-[inset_0_0_0_1.5px_rgba(243,2,2,0.55),0_14px_30px_-18px_rgba(80,20,10,0.16)]"
         >
           <Search className="ml-3 size-5 shrink-0 text-muted-foreground" aria-hidden />
           <input
@@ -217,7 +217,7 @@ export function PropiedadesConMapa({
           />
           <button
             type="submit"
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand px-5 text-sm font-bold uppercase tracking-wide text-brand-foreground transition hover:brightness-110 active:scale-[0.98] sm:px-7"
+            className="liquido inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[16px] bg-brand px-5 text-sm font-bold uppercase tracking-wide text-brand-foreground transition active:scale-[0.98] sm:px-7"
           >
             Buscar
           </button>
@@ -225,9 +225,9 @@ export function PropiedadesConMapa({
       </div>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* rounded-[20px]: pedido del cliente en la v3 — el mapa con más curva que las cards. */}
-        <div className="overflow-hidden rounded-[20px] border border-foreground/12 bg-white shadow-[0_24px_56px_-32px_rgba(60,45,20,0.45)]">
-          <div className="flex items-center gap-2 border-b border-border bg-white px-4 py-3">
+        {/* Rediseño 2.6: marco de vidrio de 28px, el mapa con más curva que las cards. */}
+        <div className="overflow-hidden rounded-[28px] bg-white/80 shadow-[inset_0_0_0_1px_rgba(40,20,16,0.07),0_24px_50px_-30px_rgba(80,20,10,0.25)]">
+          <div className="flex items-center gap-2 border-b border-border bg-white/70 px-4 py-3">
             <MapPin className="size-4 shrink-0 text-brand" aria-hidden />
             <p className="text-sm font-semibold text-foreground">Explorá por el mapa</p>
             <span className="ml-auto text-xs tabular-nums text-muted-foreground" aria-live="polite">
@@ -242,17 +242,19 @@ export function PropiedadesConMapa({
           09/10: el rojo grande detrás del mapa no gustó; queda esta franja como separador
           entre el mapa y la lista, con un renglón de detalle). Rojo PROFUNDO (--brand-text):
           blanco encima da 5.7:1 → AA. */}
-      <div className="mt-10 bg-brand-text sm:mt-12">
+      {/* Rediseño 2.6: ya no es una franja de punta a punta sino una tarjeta de 28px con
+          rojo líquido (degradé hondo: el blanco encima sigue dando AA). */}
+      <div className="mx-auto mt-10 max-w-7xl px-4 sm:mt-12 sm:px-6 lg:px-8">
         <div
-          className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2.5 px-4 py-4 sm:flex-nowrap sm:px-6 sm:py-5 lg:px-8"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-[28px] bg-[linear-gradient(180deg,#d90101_0%,#ae0101_100%)] px-5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_18px_36px_-20px_rgba(174,1,1,0.6)] sm:flex-nowrap sm:px-7 sm:py-5"
           aria-live="polite"
         >
-          <span className="hidden size-10 shrink-0 items-center justify-center rounded-full bg-white/15 sm:flex">
+          <span className="hidden size-10 shrink-0 items-center justify-center rounded-[13px] bg-white/15 sm:flex">
             <IconoBanda className="size-5 text-white" aria-hidden />
           </span>
           <div className="w-full min-w-0 sm:w-auto sm:flex-1">
             <h3 className="text-lg font-semibold leading-snug text-white sm:text-xl">{banda.titulo}</h3>
-            <p className="mt-0.5 text-sm text-white/80">{banda.detalle}</p>
+            <p className="mt-0.5 text-sm text-white/90">{banda.detalle}</p>
           </div>
           {banda.accion &&
             (banda.accion.externo ? (
@@ -260,7 +262,7 @@ export function PropiedadesConMapa({
                 href={banda.accion.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-white px-4 sm:h-10 sm:px-5 text-sm font-semibold text-brand-text transition hover:brightness-95"
+                className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[13px] bg-white px-4 text-sm font-semibold text-brand-text transition hover:brightness-95 sm:px-5"
               >
                 <MessageCircle className="size-4" aria-hidden />
                 {banda.accion.texto}
@@ -268,7 +270,7 @@ export function PropiedadesConMapa({
             ) : (
               <Link
                 href={banda.accion.href}
-                className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/45 px-4 sm:h-10 sm:px-5 text-sm font-semibold text-white transition hover:bg-white hover:text-brand-text"
+                className="group inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[13px] border border-white/45 px-4 text-sm font-semibold text-white transition hover:bg-white hover:text-brand-text sm:px-5"
               >
                 {banda.accion.texto}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -289,7 +291,7 @@ export function PropiedadesConMapa({
         <div className="mt-10 text-center">
           <Link
             href={hayBusqueda && !sinResultados ? destinoCatalogo : "/propiedades"}
-            className="group inline-flex h-12 items-center gap-2 rounded-md border border-brand/50 px-8 text-sm font-semibold uppercase tracking-wide text-brand-text transition hover:bg-brand hover:text-brand-foreground"
+            className="liquido group inline-flex h-12 items-center gap-2 rounded-[13px] bg-brand px-8 text-sm font-semibold uppercase tracking-wide text-brand-foreground transition"
           >
             {hayBusqueda && !sinResultados && resultados && resultados.length > EN_GRILLA
               ? `Ver las ${resultados.length}`

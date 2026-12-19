@@ -7,6 +7,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from "@/components/ui/select";
 import PropertyCard from "@/components/propiedades/property-card";
+import { AvisameBanda } from "@/components/propiedades/avisame-banda";
 import { labelOperacion } from "@/lib/format";
 import {
   buscarEn,
@@ -429,6 +430,23 @@ export function CatalogoBrowser({
     return out;
   }, [f, set, sync]);
 
+  // I25 v1 (rediseño 2.6): con pocos o ningún resultado, la banda "Avisame cuando entre algo así"
+  // arma la búsqueda por WhatsApp con lo que el visitante ya filtró. No guarda nada en la base.
+  const bandaAviso = (sinResultados: boolean) => (
+    <AvisameBanda
+      className="mt-8"
+      sinResultados={sinResultados}
+      zonaInicial={f.barrio !== "all" ? f.barrio : f.q}
+      presupuestoInicial={f.precio_max ? `hasta ${f.moneda === "ARS" ? "$" : "USD"} ${f.precio_max}` : ""}
+      ambientesInicial={f.ambientes !== "all" ? f.ambientes : ""}
+      contexto={
+        [f.tipo !== "all" ? f.tipo : null, f.operacion !== "all" ? labelOperacion(f.operacion as "venta" | "alquiler") : null]
+          .filter(Boolean)
+          .join(" · ") || undefined
+      }
+    />
+  );
+
   return (
     <>
       <div className="mb-6 flex items-center justify-between gap-3">
@@ -463,10 +481,10 @@ export function CatalogoBrowser({
           onClick={() => setFiltrosOpen((o) => !o)}
           aria-expanded={filtrosOpen}
           aria-controls="panel-filtros"
-          className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors lg:hidden ${
+          className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-[13px] px-4 text-sm font-semibold transition-colors lg:hidden ${
             activosCount > 0
-              ? "border border-brand bg-brand text-brand-foreground"
-              : "border border-brand/45 bg-white/60 text-brand-text hover:border-brand"
+              ? "liquido bg-brand text-brand-foreground"
+              : "bg-white/70 text-brand-text shadow-[inset_0_0_0_1px_rgba(174,1,1,0.3)] hover:bg-white"
           }`}
         >
           <SlidersHorizontal className="size-4" aria-hidden="true" />
@@ -486,7 +504,7 @@ export function CatalogoBrowser({
           ocupan la fila completa (`col-span-2`, más abajo). */}
       <div
         id="panel-filtros"
-        className={`${filtrosOpen ? "grid" : "hidden"} grid-cols-2 gap-2.5 rounded-lg border border-border bg-card p-3 sm:gap-3 lg:flex lg:flex-wrap lg:items-center`}
+        className={`${filtrosOpen ? "grid" : "hidden"} panel-glass grid-cols-2 gap-2.5 p-3 sm:gap-3 lg:flex lg:flex-wrap lg:items-center lg:p-4`}
       >
         {/* El buscador ocupa la fila entera en mobile: es el filtro que más se
             usa y de media columna no entraba el placeholder. */}
@@ -620,7 +638,7 @@ export function CatalogoBrowser({
             key={s.label}
             type="button"
             onClick={() => setVarios(s.parcial)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-sm transition hover:border-brand/60 hover:text-brand-text"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[13px] bg-white/70 px-3.5 py-2 text-xs font-semibold text-foreground shadow-[inset_0_0_0_1px_rgba(40,20,16,0.09)] transition hover:bg-white hover:text-brand-text md:min-h-0"
           >
             <s.icon className="size-3.5 text-brand" aria-hidden="true" />
             {s.label}
@@ -649,7 +667,8 @@ export function CatalogoBrowser({
 
       {/* Grid (instantáneo, sin recargar) */}
       {items.length === 0 ? (
-        <div className="mt-16 flex flex-col items-center gap-4 rounded-lg border border-dashed border-border bg-muted/50 px-6 py-16 text-center">
+        <>
+        <div className="mt-10 flex flex-col items-center gap-4 rounded-[28px] border border-dashed border-border bg-white/40 px-6 py-14 text-center">
           <span className="flex size-16 items-center justify-center rounded-full bg-brand/10 text-brand">
             <SearchX className="size-8" aria-hidden="true" />
           </span>
@@ -663,12 +682,14 @@ export function CatalogoBrowser({
             <button
               type="button"
               onClick={limpiar}
-              className="inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-5 text-sm font-medium text-brand-foreground transition-all hover:brightness-110 active:scale-[0.98]"
+              className="liquido inline-flex h-11 items-center gap-1.5 rounded-[13px] bg-brand px-5 text-sm font-semibold text-brand-foreground transition-all active:scale-[0.98]"
             >
               <X className="size-4" aria-hidden="true" /> Limpiar filtros
             </button>
           )}
         </div>
+        {bandaAviso(true)}
+        </>
       ) : (
         <>
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -679,6 +700,8 @@ export function CatalogoBrowser({
             ))}
           </div>
 
+          {items.length <= 3 && bandaAviso(false)}
+
           {/* VER MÁS explícito. Muestra cuántas quedan: sin ese número el
               usuario no sabe si faltan 3 o 130, y decide a ciegas si seguir. */}
           {hayMas ? (
@@ -686,7 +709,7 @@ export function CatalogoBrowser({
               <button
                 type="button"
                 onClick={() => setTandasExtra((t) => t + 1)}
-                className="inline-flex h-13 items-center gap-2 rounded-md bg-brand px-8 text-sm font-semibold text-brand-foreground transition hover:brightness-110 active:scale-[0.98]"
+                className="liquido inline-flex h-13 items-center gap-2 rounded-[13px] bg-brand px-8 text-sm font-semibold text-brand-foreground transition active:scale-[0.98]"
               >
                 Ver más propiedades
                 <ChevronDown className="size-4" aria-hidden="true" />

@@ -18,7 +18,7 @@ export function WhatsappFloat() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Hablar por WhatsApp"
-      className="group fixed bottom-5 left-5 z-50 flex size-14 items-center justify-center rounded-full bg-whatsapp text-white shadow-lg shadow-black/30 transition-transform hover:scale-105 active:scale-95"
+      className="group fixed bottom-5 left-5 z-50 flex size-14 items-center justify-center rounded-full bg-whatsapp text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_14px_30px_-12px_rgba(20,166,79,0.7)] transition-transform hover:scale-105 active:scale-95"
     >
       {/* Anillo de pulso (CSS puro, sin JS → server-compatible) */}
       <span
@@ -30,7 +30,7 @@ export function WhatsappFloat() {
       </svg>
 
       {/* Tooltip en desktop al pasar el cursor */}
-      <span className="pointer-events-none absolute left-full ml-3 hidden whitespace-nowrap rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 lg:block">
+      <span className="pointer-events-none absolute left-full ml-3 hidden whitespace-nowrap rounded-[10px] bg-foreground px-3 py-1.5 text-xs font-medium text-background opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 lg:block">
         Escribinos por WhatsApp
       </span>
     </a>

@@ -53,8 +53,8 @@ export default async function PropiedadesPage() {
       {/* HEADER COMPACTO (pedido del cliente): título → buscador → props.
           Sin subtítulo ni columnas — el buscador completo arranca de una. */}
       <div className="mx-auto max-w-7xl px-4 pb-2 pt-8 sm:px-6 lg:px-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-text">Catálogo · Todo el país</p>
-        <h1 className="mt-2 text-4xl font-semibold sm:text-5xl">
+        <p className="text-[11px] font-black uppercase tracking-[0.22em] text-brand-text">Catálogo · Todo el país</p>
+        <h1 className="mt-2 text-[30px] font-semibold leading-[1.05] sm:text-[44px]">
           Encontrá tu próximo inmueble
         </h1>
       </div>

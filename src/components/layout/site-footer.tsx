@@ -60,7 +60,7 @@ export function SiteFooter() {
   const tieneContacto = Boolean(a.direccion || a.horario || a.email);
 
   return (
-    <footer className="mt-24 border-t border-border bg-secondary/40">
+    <footer className="mt-24 rounded-t-[32px] bg-white/55 shadow-[inset_0_1px_0_rgba(40,20,16,0.07)]">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-12 lg:px-8">
         {/* Marca + tagline + redes */}
         <div className="md:col-span-5">
@@ -95,7 +95,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-border transition-colors hover:border-foreground/30 hover:bg-background"
+                  className="inline-flex size-11 items-center justify-center rounded-[13px] bg-white/70 shadow-[inset_0_0_0_1px_rgba(40,20,16,0.09)] transition-colors hover:bg-white"
                 >
                   <InstagramGlyph className="size-4" />
                 </a>
@@ -106,7 +106,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-border transition-colors hover:border-foreground/30 hover:bg-background"
+                  className="inline-flex size-11 items-center justify-center rounded-[13px] bg-white/70 shadow-[inset_0_0_0_1px_rgba(40,20,16,0.09)] transition-colors hover:bg-white"
                 >
                   <FacebookGlyph className="size-4" />
                 </a>
@@ -117,7 +117,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube"
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-border transition-colors hover:border-foreground/30 hover:bg-background"
+                  className="inline-flex size-11 items-center justify-center rounded-[13px] bg-white/70 shadow-[inset_0_0_0_1px_rgba(40,20,16,0.09)] transition-colors hover:bg-white"
                 >
                   <YoutubeGlyph className="size-4" />
                 </a>
@@ -128,7 +128,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
-                  className="inline-flex size-9 items-center justify-center rounded-md border border-border transition-colors hover:border-foreground/30 hover:bg-background"
+                  className="inline-flex size-11 items-center justify-center rounded-[13px] bg-white/70 shadow-[inset_0_0_0_1px_rgba(40,20,16,0.09)] transition-colors hover:bg-white"
                 >
                   <TiktokGlyph className="size-4" />
                 </a>
@@ -139,7 +139,7 @@ export function SiteFooter() {
 
         {/* Navegación */}
         <div className="md:col-span-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
+          <h3 className="text-[11px] font-black uppercase tracking-widest text-foreground/80">
             Navegá
           </h3>
           <ul className="mt-4 flex flex-col gap-2.5 text-sm text-muted-foreground">
@@ -155,7 +155,7 @@ export function SiteFooter() {
 
         {/* Contacto + cobertura */}
         <div className="md:col-span-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
+          <h3 className="text-[11px] font-black uppercase tracking-widest text-foreground/80">
             Contacto
           </h3>
           <ul className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">

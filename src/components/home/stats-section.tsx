@@ -52,8 +52,8 @@ export function StatsSection() {
       {/* py-10 (antes 16): sección más finita → menos scroll hasta las props. */}
       <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center" blur={10}>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-text">Por qué confiar en nosotros</span>
-          <h2 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">
+          <span className="text-[11px] font-black uppercase tracking-[0.22em] text-brand-text">Por qué confiar en nosotros</span>
+          <h2 className="mt-2 text-[30px] font-semibold leading-tight text-foreground">
             Trayectoria que se traduce en resultados
           </h2>
         </Reveal>
@@ -67,14 +67,14 @@ export function StatsSection() {
         >
           {STATS.map((s) => (
             <RevealItem key={s.label}>
-              <div className="card-premium group relative h-full overflow-hidden rounded-xl px-3 py-4 text-center hover:-translate-y-1 sm:py-5">
-                <span className="mx-auto mb-2.5 flex size-9 items-center justify-center rounded-md bg-brand/10 text-brand ring-1 ring-brand/20">
+              <div className="card-premium group relative h-full overflow-hidden px-3 py-5 text-center hover:-translate-y-1 sm:py-6">
+                <span className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-[13px] bg-brand/10 text-brand ring-1 ring-brand/20">
                   <s.icon className="size-4" />
                 </span>
                 <p className="font-heading text-2xl font-semibold text-foreground sm:text-3xl">
                   <CountUp to={s.to} prefix={s.prefix} suffix={s.suffix} />
                 </p>
-                <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-brand-text">
+                <p className="mt-0.5 text-[11px] font-black uppercase tracking-widest text-brand-text">
                   {s.label}
                 </p>
               </div>

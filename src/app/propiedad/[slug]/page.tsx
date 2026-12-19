@@ -13,6 +13,7 @@ import { MapsButton } from "@/components/propiedades/maps-button";
 import { DescripcionCard } from "@/components/propiedades/descripcion-card";
 import { FichaVideos } from "@/components/propiedades/ficha-videos";
 import { CompartirBoton } from "@/components/propiedades/compartir-boton";
+import { VisitaBoton } from "@/components/propiedades/visita-boton";
 import { WhatsappButton } from "@/components/whatsapp/whatsapp-button";
 import { WhatsappPropiedad } from "@/components/whatsapp/whatsapp-propiedad";
 import { mensajePropiedad } from "@/lib/whatsapp";
@@ -96,6 +97,13 @@ export default async function PropiedadPage({
     .join(", ");
   const ubicacion = [direccion, lugar].filter(Boolean).join(" · ");
   const precio = precioFicha(p);
+  // I19 v1: lo justo para el mensaje de "Quiero visitarla" (viaja al cliente sin la ficha entera).
+  const datosVisita = {
+    titulo,
+    referencia: p.reference_code,
+    ubicacion,
+    url: `${SITE_URL}/propiedad/${p.slug}`,
+  };
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -134,7 +142,7 @@ export default async function PropiedadPage({
 
       <Link
         href="/propiedades"
-        className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="mb-5 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronLeft className="size-4" /> Volver al catálogo
       </Link>
@@ -193,6 +201,7 @@ export default async function PropiedadPage({
               fullWidth
               className="mt-3"
             />
+            <VisitaBoton datos={datosVisita} className="mt-2" />
             <CompartirBoton url={`${SITE_URL}/propiedad/${p.slug}`} titulo={titulo} texto={`${titulo} · ${precio}`} className="mt-2 w-full" />
           </div>
 
@@ -250,6 +259,7 @@ export default async function PropiedadPage({
               fullWidth
               className="mt-3"
             />
+            <VisitaBoton datos={datosVisita} className="mt-2" />
             <CompartirBoton url={`${SITE_URL}/propiedad/${p.slug}`} titulo={titulo} texto={`${titulo} · ${precio}`} className="mt-2 w-full" />
           </div>
         </aside>

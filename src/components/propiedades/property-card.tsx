@@ -52,7 +52,7 @@ function PropertyCard({ propiedad: p }: { propiedad: Propiedad }) {
   // cada una lleva backdrop-filter. Difiere layout/paint/blur de las que están
   // fuera del viewport (ver globals.css).
   return (
-    <article className="card-premium list-defer group relative flex h-full flex-col overflow-hidden rounded-xl hover:-translate-y-1">
+    <article className="card-premium list-defer group relative flex h-full flex-col overflow-hidden hover:-translate-y-1">
       {/* Link-overlay: cubre TODA la card por encima del contenido → 1 click
           desde cualquier punto. Los CTAs lo "perforan" con z-20. */}
       <Link href={href} className="absolute inset-0 z-10" aria-label={`Ver ${titulo}`} />
@@ -95,7 +95,7 @@ function PropertyCard({ propiedad: p }: { propiedad: Propiedad }) {
 
       {/* `pointer-events-none`: el contenido no roba el click → toda la card
           navega vía el overlay. El CTA de WhatsApp reactiva los eventos. */}
-      <div className="pointer-events-none relative z-20 flex flex-1 flex-col p-4">
+      <div className="pointer-events-none relative z-20 flex flex-1 flex-col p-4 sm:p-5">
         <h3 className="font-heading line-clamp-2 text-base font-semibold leading-snug transition-colors group-hover:text-brand-text">
           {titulo}
         </h3>
@@ -136,7 +136,7 @@ function PropertyCard({ propiedad: p }: { propiedad: Propiedad }) {
         {/* Empuja el precio + CTA al fondo para que todas las cards alineen. */}
         <div className="mt-auto pt-4">
           <div className="flex items-end justify-between gap-2">
-            <p className="text-xl font-semibold tabular-nums tracking-tight">{precio}</p>
+            <p className="font-heading text-xl font-semibold tabular-nums tracking-[-0.03em]">{precio}</p>
             {aptoCredito && (
               <span className="rounded-sm bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-text">
                 Apto crédito

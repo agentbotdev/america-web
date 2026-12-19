@@ -46,9 +46,10 @@ export function WhatsappButton({
     lg: "min-h-14 px-7 py-2.5 text-base gap-2.5",
   };
   const variants = {
-    solid: "bg-whatsapp text-white hover:brightness-95",
+    solid:
+      "bg-whatsapp text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-12px_rgba(20,166,79,0.6)] hover:brightness-95",
     outline:
-      "border border-whatsapp/40 text-whatsapp hover:bg-whatsapp/10 bg-transparent",
+      "border border-whatsapp/40 bg-white/50 text-whatsapp hover:bg-whatsapp/10",
     ghost: "text-whatsapp hover:bg-whatsapp/10",
   };
   return (
@@ -59,7 +60,7 @@ export function WhatsappButton({
       className={cn(
         // `rounded-md` (≈5px): rectangular con canto suave — el lenguaje sobrio
         // del restyling 2026-09. La pastilla redonda era parte del look "app".
-        "inline-flex items-center justify-center rounded-md font-medium transition-all active:scale-[0.98]",
+        "inline-flex items-center justify-center rounded-md font-semibold transition-all active:scale-[0.98]",
         sizes[size],
         variants[variant],
         fullWidth && "w-full",
