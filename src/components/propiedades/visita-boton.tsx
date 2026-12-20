@@ -40,6 +40,12 @@ function formatearDia(iso: string) {
 /** Fila de la RPC pública `franjas_visita_web`. */
 type Franja = { fecha: string; desde: string; hasta: string };
 
+// Mientras la base no tenga la función (propuesta sin aplicar), PostgREST responde 404 / PGRST202: no se
+// vuelve a pedir en esta visita a la página (antes, un pedido fallido por cada apertura y por cada botón).
+// Lo que ya se pidió por propiedad tampoco se repite al reabrir.
+let franjasSinFuncion = false;
+const franjasPedidas = new Map<string, Franja[]>();
+
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const hh = (t: string) => {
   const [h, m] = t.split(":");
@@ -71,17 +77,28 @@ export function VisitaBoton({
   const [elegida, setElegida] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!abierto || !datos.tokkoId || franjas) return;
+    if (!abierto || !datos.tokkoId || franjas || franjasSinFuncion) return;
+    const guardadas = franjasPedidas.get(datos.tokkoId);
+    if (guardadas) {
+      if (guardadas.length) setFranjas(guardadas);
+      return;
+    }
     let vivo = true;
+    const tokkoId = datos.tokkoId;
     (async () => {
       try {
         const { data, error } = await createClient().rpc("franjas_visita_web", {
-          p_tokko_id: datos.tokkoId,
+          p_tokko_id: tokkoId,
           p_dias: 7,
         });
-        if (!vivo || error || !Array.isArray(data)) return;
+        if (error) {
+          if (error.code === "PGRST202" || error.code === "42883") franjasSinFuncion = true;
+          return;
+        }
+        if (!Array.isArray(data)) return;
         const ok = (data as Franja[]).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.desde && x.hasta);
-        if (ok.length) setFranjas(ok);
+        franjasPedidas.set(tokkoId, ok);
+        if (vivo && ok.length) setFranjas(ok);
       } catch {
         /* sin franjas: queda el formulario de siempre */
       }
