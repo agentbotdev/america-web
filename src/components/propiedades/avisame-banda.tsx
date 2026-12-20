@@ -18,10 +18,19 @@ const AMBIENTES = ["Indistinto", "1", "2", "3", "4 o más"] as const;
 function leerPresupuesto(texto: string): { max: number | null; moneda: "USD" | "ARS" } {
   const t = texto.toLowerCase();
   const moneda = /\$|peso|ars/.test(t) && !/usd|u\$s|d[oó]lar/.test(t) ? "ARS" : "USD";
+  // "1,5 millones" / "2 palos": el separador es decimal y se multiplica por un millón.
+  const mill = t.match(/(\d+(?:[.,]\d{1,3})?)\s*(?:mill[oó]n(?:es)?|palos?)\b/);
+  if (mill) {
+    const n = Number(mill[1].replace(",", ".")) * 1e6;
+    return { max: n > 0 && n <= 1e9 ? Math.round(n) : null, moneda };
+  }
   const m = t.replace(/\./g, "").replace(/,/g, ".").match(/\d+(\.\d+)?/);
   if (!m) return { max: null, moneda };
   let n = Number(m[0]);
-  if (/\bmil\b/.test(t) && n < 10000) n *= 1000;
+  const conMil = /\bmil\b|\d\s*k\b/.test(t);
+  if (conMil && n < 10000) n *= 1000;
+  // "120" a secas no es un precio de propiedad: mejor buscar sin tope que filtrar mal.
+  if (!conMil && n < 1000) return { max: null, moneda };
   return { max: n > 0 && n <= 1e9 ? Math.round(n) : null, moneda };
 }
 
@@ -302,7 +311,7 @@ export function AvisameBanda({
 
       <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        Guardamos tu búsqueda y tu WhatsApp solo para avisarte cuando entre algo parecido. Podés pedir la baja cuando quieras.
+        Guardamos tu búsqueda y tu WhatsApp solo para avisarte cuando entre algo parecido. Si ya no querés avisos, escribinos por WhatsApp y la damos de baja.
       </p>
     </section>
   );
