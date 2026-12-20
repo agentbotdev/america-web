@@ -436,6 +436,8 @@ export function CatalogoBrowser({
     <AvisameBanda
       className="mt-8"
       sinResultados={sinResultados}
+      operacionInicial={f.operacion !== "all" ? f.operacion : ""}
+      tipoInicial={f.tipo !== "all" ? f.tipo : ""}
       zonaInicial={f.barrio !== "all" ? f.barrio : f.q}
       presupuestoInicial={f.precio_max ? `hasta ${f.moneda === "ARS" ? "$" : "USD"} ${f.precio_max}` : ""}
       ambientesInicial={f.ambientes !== "all" ? f.ambientes : ""}
