@@ -103,6 +103,7 @@ export default async function PropiedadPage({
     referencia: p.reference_code,
     ubicacion,
     url: `${SITE_URL}/propiedad/${p.slug}`,
+    tokkoId: p.id,
   };
 
   const jsonLd = {

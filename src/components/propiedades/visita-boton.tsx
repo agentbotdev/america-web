@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarCheck, Building2, Home, Info } from "lucide-react";
 import {
   Sheet,
@@ -10,6 +10,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { createClient } from "@/lib/supabase/client";
 import { AGENCIA } from "@/data/agencia";
 import { cn } from "@/lib/utils";
 import { mensajeVisita, waLink, type DatosVisita } from "@/lib/whatsapp";
@@ -36,6 +37,21 @@ function formatearDia(iso: string) {
   return a && m && d ? `${d}/${m}/${a}` : "";
 }
 
+/** Fila de la RPC pública `franjas_visita_web`. */
+type Franja = { fecha: string; desde: string; hasta: string };
+
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const hh = (t: string) => {
+  const [h, m] = t.split(":");
+  return m && m !== "00" ? `${Number(h)}:${m}` : `${Number(h)}`;
+};
+/** "2026-12-24" + 10:00 a 13:00 -> "Jueves 24 · 10 a 13 h" (sin Date con zona: usa mediodía UTC). */
+function etiquetaFranja(f: Franja) {
+  const [a, m, d] = f.fecha.split("-").map(Number);
+  const dia = DIAS[new Date(Date.UTC(a, m - 1, d, 12)).getUTCDay()];
+  return `${dia[0].toUpperCase()}${dia.slice(1)} ${d} · ${hh(f.desde)} a ${hh(f.hasta)} h`;
+}
+
 export function VisitaBoton({
   datos,
   className,
@@ -49,6 +65,31 @@ export function VisitaBoton({
   const [dia, setDia] = useState("");
   const [franja, setFranja] = useState<string>(FRANJAS[2]);
   const [intento, setIntento] = useState(false);
+  // Franjas reales (I19 v2). null = sin datos (RPC inexistente, con error o vacía): se usa el
+  // formulario de siempre (día libre + Mañana/Tarde).
+  const [franjas, setFranjas] = useState<Franja[] | null>(null);
+  const [elegida, setElegida] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!abierto || !datos.tokkoId || franjas) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const { data, error } = await createClient().rpc("franjas_visita_web", {
+          p_tokko_id: datos.tokkoId,
+          p_dias: 7,
+        });
+        if (!vivo || error || !Array.isArray(data)) return;
+        const ok = (data as Franja[]).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.desde && x.hasta);
+        if (ok.length) setFranjas(ok);
+      } catch {
+        /* sin franjas: queda el formulario de siempre */
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [abierto, datos.tokkoId, franjas]);
 
   const nombreOk = nombre.trim().length >= 2;
 
@@ -56,11 +97,12 @@ export function VisitaBoton({
     e.preventDefault();
     setIntento(true);
     if (!nombreOk) return;
+    const fr = franjas && elegida != null ? franjas[elegida] : null;
     const mensaje = mensajeVisita(AGENCIA, datos, {
       nombre: nombre.trim(),
       lugar,
-      dia: formatearDia(dia),
-      franja,
+      dia: fr ? formatearDia(fr.fecha) : formatearDia(dia),
+      franja: fr ? `${hh(fr.desde)} a ${hh(fr.hasta)} h` : franja,
     });
     window.open(waLink(AGENCIA.whatsapp, mensaje), "_blank", "noopener,noreferrer");
     setAbierto(false);
@@ -155,6 +197,34 @@ export function VisitaBoton({
             )}
           </label>
 
+          {franjas ? (
+            <fieldset>
+              <legend className="mb-2 text-[11px] font-black uppercase tracking-widest text-muted-foreground">
+                Cuándo podés
+              </legend>
+              <div className="flex flex-col gap-2">
+                {franjas.map((f, i) => {
+                  const activa = elegida === i;
+                  return (
+                    <button
+                      key={`${f.fecha}-${f.desde}`}
+                      type="button"
+                      aria-pressed={activa}
+                      onClick={() => setElegida(activa ? null : i)}
+                      className={cn(
+                        "min-h-11 rounded-[13px] px-4 text-left text-sm font-semibold transition",
+                        activa
+                          ? "bg-foreground text-background"
+                          : "bg-white/80 text-foreground shadow-[inset_0_0_0_1px_rgba(40,20,16,0.12)] hover:bg-white",
+                      )}
+                    >
+                      {etiquetaFranja(f)}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : (
           <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
             <label className="block">
               <span className="mb-2 block text-[11px] font-black uppercase tracking-widest text-muted-foreground">
@@ -195,6 +265,7 @@ export function VisitaBoton({
               </div>
             </fieldset>
           </div>
+          )}
 
           <p className="flex items-start gap-2 rounded-[16px] bg-black/[0.035] px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0 text-brand-text" aria-hidden />

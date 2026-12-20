@@ -89,6 +89,8 @@ export interface DatosVisita {
   referencia?: string | null;
   ubicacion?: string;
   url: string;
+  /** tokko_id de la propiedad: con él se piden las franjas reales de visita. */
+  tokkoId?: string;
 }
 
 export interface PedidoVisita {
