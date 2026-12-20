@@ -267,6 +267,17 @@ export function crearVocabulario(datos: Pick<DatosBuscables, "texto" | "extra">[
   return { palabras, fonetica: fon };
 }
 
+/**
+ * Palabras castellanas / apellidos y topónimos de Córdoba que son válidos tal cual aunque ninguna
+ * propiedad las tenga hoy en el catálogo. Nunca se corrigen.
+ * CAUSA del bug "castillo" → "casullo" (20/12/2026): "castillo" no estaba en el vocabulario (se arma
+ * solo con lo que hay cargado) y "casullo" sí; están a 2 ediciones (t→u, i borrada) y el tope de
+ * corrección para palabras de 6+ letras es 2, así que se "corregía" una palabra bien escrita.
+ */
+const PALABRAS_VALIDAS = new Set<string>([
+  "castillo", "castilla", "castro", "castelli", "castellanos", "castagnino",
+]);
+
 let vocabularioDelRubro: Vocabulario | null = null;
 const vocabularioMinimo = () => (vocabularioDelRubro ??= crearVocabulario([]));
 
@@ -278,6 +289,7 @@ function corregirPalabra(palabra: string, voc: Vocabulario): string | null {
   if (palabra.length < 3 || /\d/.test(palabra)) return null;
   if (voc.palabras.has(palabra)) return null;
   if (equivalentes(palabra).length) return null;
+  if (PALABRAS_VALIDAS.has(palabra)) return null;
   // Comienzo de una palabra conocida ("castel" → castelar): es una búsqueda a medio escribir,
   // no un error.
   let esComienzo = false;
@@ -297,6 +309,10 @@ function corregirPalabra(palabra: string, voc: Vocabulario): string | null {
     // Suena igual ("lusuriaga" / "luzuriaga") cuenta casi como idéntica.
     const d = voc.fonetica.get(w) === fon ? 0.5 : distancia(palabra, w, max);
     if (d > max) return;
+    // Dos ediciones de las que cambian el largo (una letra distinta MÁS una de sobra/faltante) no
+    // son un error de tipeo típico: son otra palabra ("castillo"/"casullo"). Un tipeo así se
+    // corrige solo si suena igual (d = 0.5, ya resuelto arriba).
+    if (d >= 2 && w.length !== palabra.length) return;
     if (corta && d >= 1 && !DOMINIO.has(w)) return;
     // La primera letra rara vez se equivoca: a igual distancia, gana la que empieza igual.
     const ajuste = w[0] === palabra[0] ? 0 : 0.25;
