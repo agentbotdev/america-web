@@ -487,6 +487,50 @@ body:has([data-hero]) [data-site-header]:not([data-solido]) [data-logo-header] {
   padding: 3px;
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
 }
+
+/* LOGO DE FIESTAS (components/layout/logo-marca.tsx). `data-fiestas` lo pone en <html> el
+   script de lib/fiestas.ts solo hasta la fecha de corte. Sin el atributo, el de siempre. */
+[data-logo="isotipo"] {
+  background-image: url("/marca/isotipo-ac-256.webp");
+}
+[data-logo="completo"] {
+  background-image: url("/marca/america-cardozo-flat.webp");
+}
+html[data-fiestas] [data-logo] {
+  background-image: url("/marca/logo-fiestas.webp");
+}
+/* Es vertical: en el header sobresale de la caja del link (que mide lo mismo que siempre, así
+   no se mueve nada) para aprovechar todo el alto del renglón. */
+html[data-fiestas] [data-logo-header] [data-logo] {
+  position: absolute;
+  left: 0;
+  top: -13px;
+  height: 58px;
+}
+@media (min-width: 48rem) {
+  html[data-fiestas] [data-logo-header] [data-logo] {
+    top: -11px;
+    height: 72px;
+  }
+}
+/* Sobre la foto no lleva placa blanca: el disco ya contrasta solo. */
+html[data-fiestas] body:has([data-hero]) [data-site-header]:not([data-solido]) [data-logo-header] {
+  background-color: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+html[data-fiestas] body:has([data-hero]) [data-site-header]:not([data-solido]) [data-logo-header] [data-logo] {
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.45));
+}
+/* Menú del celular y pie. */
+html[data-fiestas] [data-slot="sheet-title"] [data-logo] {
+  width: 49px;
+  height: 64px;
+}
+html[data-fiestas] footer [data-logo] {
+  width: 97px;
+  height: 128px;
+}
 .hero-capas {
   position: absolute;
   inset: 0;

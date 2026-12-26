@@ -1,7 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
 import { MapPin, Clock, Mail } from "lucide-react";
 import { AGENCIA } from "@/data/agencia";
+import { LogoMarca } from "@/components/layout/logo-marca";
 import { WhatsappButton } from "@/components/whatsapp/whatsapp-button";
 import { mensajeGeneral } from "@/lib/whatsapp";
 
@@ -66,13 +66,7 @@ export function SiteFooter() {
         <div className="md:col-span-5">
           {/* En el footer hay aire: el logo va grande y solo, sin wordmark al
               lado — a este tamaño su propio texto ya se lee. */}
-          <Image
-            src="/marca/america-cardozo-flat.png"
-            alt={a.nombre}
-            width={329}
-            height={204}
-            className="h-16 w-auto"
-          />
+          <LogoMarca variante="completo" nombre={a.nombre} className="h-16 w-[103px]" />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
             {a.tagline}. Te acompañamos a encontrar tu próxima propiedad en{" "}
             {a.zona_operacion} con transparencia y asesoría real.

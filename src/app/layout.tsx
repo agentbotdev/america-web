@@ -8,6 +8,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 // el bundle de TODAS las páginas, aunque la página no animara nada.
 import "./globals.css";
 import { SiteHeader } from "@/components/layout/site-header";
+import { SCRIPT_LOGO_FIESTAS } from "@/lib/fiestas";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { WhatsappFloat } from "@/components/whatsapp/whatsapp-float";
 // El asesor se carga DIFERIDO: pesaba en todas las páginas aunque casi nadie lo
@@ -96,6 +97,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        {/* `suppressHydrationWarning` de <html> cubre el atributo que agrega este script. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_LOGO_FIESTAS }} />
+      </head>
       <body className="flex min-h-screen flex-col" style={brandStyle(AGENCIA)}>
         {/* Preconnect al CDN de fotos (Supabase Storage): las fotos de las
             propiedades se sirven DIRECTO de ahí (ver lib/imagenes.ts) y abrir

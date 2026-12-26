@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Menu, ClipboardCheck, Building2, Landmark } from "lucide-react";
 import {
@@ -15,6 +14,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { AGENCIA } from "@/data/agencia";
+import { LogoMarca } from "@/components/layout/logo-marca";
 import { FavoritesSheet } from "@/components/favoritos/favorites-sheet";
 import { WhatsappButton } from "@/components/whatsapp/whatsapp-button";
 import { mensajeGeneral } from "@/lib/whatsapp";
@@ -67,18 +67,11 @@ function Logo() {
       href="/"
       aria-label={AGENCIA.nombre}
       data-logo-header
-      className="group flex h-7 w-[51px] shrink-0 items-center justify-center rounded-md transition-colors md:h-10 md:w-[73px]"
+      className="group relative flex h-7 w-[51px] shrink-0 items-center justify-center rounded-md transition-colors md:h-10 md:w-[73px]"
     >
-      {/* width/height = el tamaño MÁS GRANDE al que se muestra (73x40 en la compu), no el
-          del archivo: con 720 de ancho Next precargaba con prioridad una versión de 1920px
-          para mostrarla a 51px, y en el celular le competía a la foto del hero. */}
-      <Image
-        src="/marca/isotipo-ac.png"
-        alt=""
-        width={73}
-        height={40}
-        priority
-        className="size-full object-contain transition-transform duration-300 group-hover:scale-105"
+      <LogoMarca
+        variante="isotipo"
+        className="size-full transition-transform duration-300 group-hover:scale-105"
       />
     </Link>
   );
@@ -229,13 +222,7 @@ export function SiteHeader() {
             <SheetContent side="left" className="w-80 max-w-[85vw] gap-0 bg-background p-0">
               <SheetHeader className="border-b border-border px-5 py-4">
                 <SheetTitle className="flex items-center gap-2.5">
-                  <Image
-                    src="/marca/isotipo-ac.png"
-                    alt=""
-                    width={58}
-                    height={32}
-                    className="h-8 w-auto shrink-0"
-                  />
+                  <LogoMarca variante="isotipo" className="h-8 w-[58px]" />
                   <span className="wordmark text-sm uppercase leading-none tracking-[0.14em]">
                     {AGENCIA.logoTexto}
                   </span>
