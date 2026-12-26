@@ -518,13 +518,13 @@ html[data-fiestas] [data-logo-header] [data-logo] {
 /* Arriba de todo cuelga un 25 % más grande, para que se lea el nombre; al bajar se achica y no
    tapa las fichas. Donde el navegador no lo soporta, queda siempre en el tamaño chico. */
 @supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    html[data-fiestas] [data-logo-header] [data-logo] {
-      transform-origin: 0 0;
-      animation: logo-fiestas-achica linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 120px;
-    }
+  /* Con las animaciones apagadas también vale: la regla global le deja la duración en cero y cambia
+     de tamaño de una vez, sin movimiento. */
+  html[data-fiestas] [data-logo-header] [data-logo] {
+    transform-origin: 0 0;
+    animation: logo-fiestas-achica linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 120px;
   }
 }
 @keyframes logo-fiestas-achica {
