@@ -20,6 +20,8 @@ import {
   type Sugerencias,
   type DatosBuscables,
 } from "@/lib/buscador";
+import { crearIndice } from "@/lib/completar";
+import { BuscadorVivo, recordarBusqueda } from "@/components/ui/buscador-vivo";
 import { scoreVidriera } from "@/lib/vidriera";
 import { waLink } from "@/lib/whatsapp";
 import { AGENCIA } from "@/data/agencia";
@@ -102,6 +104,14 @@ export function PropiedadesConMapa({
       .catch(() => setCatalogo([]));
   };
 
+  // Las sugerencias cuentan con el catálogo completo apenas baja (trae comodidades de la descripción);
+  // hasta ahí, con los pines del mapa, que ya están en la página.
+  const indice = useMemo(() => {
+    const nombres = (catalogo ?? []).flatMap((p) => [p.barrio, p.zona, p.ciudad]);
+    const datos = catalogo?.length ? catalogo.map((p) => datosBuscables(p)) : puntos;
+    return crearIndice(datos, catalogo?.length ? crearVocabulario(datos) : vocabulario, nombres);
+  }, [catalogo, puntos, vocabulario]);
+
   // El motor ordena por relevancia cuando hay texto ("moreno", "mitre 689"); si la frase es
   // solo tipo/operación, todas pesan igual y manda el orden de vidriera.
   const encontrado = useMemo(() => {
@@ -167,6 +177,7 @@ export function PropiedadesConMapa({
 
   const buscar = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    recordarBusqueda(frase);
     router.push(destinoCatalogo);
   };
 
@@ -227,7 +238,7 @@ export function PropiedadesConMapa({
           method="get"
           onSubmit={buscar}
           role="search"
-          className="mx-auto mt-7 flex max-w-2xl items-center gap-2 rounded-full border border-foreground/15 bg-white p-1.5 shadow-[0_18px_44px_-24px_rgba(60,45,20,0.45)] transition focus-within:border-brand/60 focus-within:ring-2 focus-within:ring-brand/15"
+          className="relative mx-auto mt-7 flex max-w-2xl items-center gap-2 rounded-full border border-foreground/15 bg-white p-1.5 shadow-[0_18px_44px_-24px_rgba(60,45,20,0.45)] transition focus-within:border-brand/60 focus-within:ring-2 focus-within:ring-brand/15"
         >
           <Search className="ml-3 size-5 shrink-0 text-muted-foreground" aria-hidden />
           <input
@@ -254,6 +265,13 @@ export function PropiedadesConMapa({
           >
             Buscar
           </button>
+          <BuscadorVivo
+            query={frase}
+            indice={indice}
+            onElegir={(f) => { traerCatalogo(); setFrase(f); }}
+            total={resultados && hayBusqueda ? resultados.length : undefined}
+            onVerTodas={() => router.push(destinoCatalogo)}
+          />
         </form>
       </div>
 

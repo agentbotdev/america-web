@@ -62,7 +62,7 @@ export function textoBuscable(s: string | null | undefined): string {
  * departamento). `enTitulo`: se reconoce también por el título (la inmo carga dúplex y PH como
  * "Departamento" o "Casa" con "DUPLEX" en el título).
  */
-const TIPOS: { valor: string; alias: string[]; incluye?: string[]; enTitulo?: RegExp }[] = [
+export const TIPOS: { valor: string; alias: string[]; incluye?: string[]; enTitulo?: RegExp }[] = [
   { valor: "Departamento", alias: ["departamento", "departamentos", "depto", "deptos", "dpto", "dptos", "depa", "dto"], incluye: ["monoambiente", "piso entero", "semipiso"] },
   // 24/11: tipos nuevos del CRM (pedido de América). Son departamentos: buscar "departamento"
   // los incluye. "piso" solo no es alias: "3er piso" no es un piso entero.
@@ -87,13 +87,13 @@ const TIPOS: { valor: string; alias: string[]; incluye?: string[]; enTitulo?: Re
   { valor: "Edificio Comercial", alias: [] },
 ];
 
-const OPERACIONES: { valor: string; alias: string[] }[] = [
+export const OPERACIONES: { valor: string; alias: string[] }[] = [
   { valor: "venta", alias: ["venta", "ventas", "vender", "comprar", "compra", "vendo", "vende"] },
   { valor: "alquiler", alias: ["alquiler", "alquileres", "alquilar", "alquilo", "alquila", "renta", "rentar"] },
 ];
 
 /** Comodidades: si la frase nombra una, la propiedad la tiene que tener (etiquetas, título o descripción). */
-const COMODIDADES: { clave: string; alias: string[] }[] = [
+export const COMODIDADES: { clave: string; alias: string[] }[] = [
   { clave: "pileta", alias: ["pileta", "piletas", "piscina", "pile"] },
   { clave: "quincho", alias: ["quincho"] },
   { clave: "parrilla", alias: ["parrilla", "parrillero", "asador"] },
@@ -185,42 +185,58 @@ const DOMINIO = new Set<string>([
   "mil", "millon", "millones", "entre", "sin", "con",
 ]);
 
+/**
+ * Memoria de lo que se calcula por palabra. Las sugerencias cuentan una docena de frases por tecla
+ * sobre todo el catálogo, y armar la misma expresión miles de veces era lo que más tardaba.
+ */
+function recordar<V>(memoria: Map<string, V>, clave: string, valor: V) {
+  if (memoria.size > 4000) memoria.clear();
+  memoria.set(clave, valor);
+}
+
+const equivalentesDe = new Map<string, string[]>();
 /** Las otras formas de escribir una palabra ("gral" → general, grl; "general" → gral, grl). */
 function equivalentes(palabra: string): string[] {
+  const ya = equivalentesDe.get(palabra);
+  if (ya) return ya;
   const largas = new Set(ABREVIATURAS.filter(([c, l]) => c === palabra || l === palabra).map(([, l]) => l));
   const out = new Set<string>();
   for (const [c, l] of ABREVIATURAS) if (largas.has(l)) { out.add(c); out.add(l); }
   out.delete(palabra);
-  return Array.from(out);
+  const lista = Array.from(out);
+  recordar(equivalentesDe, palabra, lista);
+  return lista;
 }
 
 const LARGA = new Map(ABREVIATURAS);
 /** Un nombre de lugar listo para comparar: sin tildes ni signos y con las abreviaturas abiertas. */
-const canonico = (s: string | null | undefined): string =>
+export const canonico = (s: string | null | undefined): string =>
   textoBuscable(s).split(" ").map((w) => LARGA.get(w) ?? w).join(" ");
 
 /** "villa rosa" está en "villa rosa pilar", pero "merlo" no está en "merlos". */
 const contieneFrase = (texto: string | undefined, frase: string): boolean =>
   !!texto && (" " + texto + " ").includes(" " + frase + " ");
 
-const escaparRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
+const comienzosDe = new Map<string, string[]>();
 /** La palabra (o una equivalente) aparece como COMIENZO de palabra en el texto. */
 function empiezaPalabra(palabra: string, texto: string | undefined): boolean {
   if (!texto) return false;
-  return [palabra, ...equivalentes(palabra)].some((p) => new RegExp("(^| )" + escaparRe(p)).test(texto));
+  let formas = comienzosDe.get(palabra);
+  if (!formas) { formas = [palabra, ...equivalentes(palabra)].map((p) => " " + p); recordar(comienzosDe, palabra, formas); }
+  for (const f of formas) if (texto.startsWith(f.slice(1)) || texto.includes(f)) return true;
+  return false;
 }
 
 /** La palabra aparece ENTERA (no solo como comienzo): pesa más en el orden. */
 function palabraEntera(palabra: string, texto: string | undefined): boolean {
   if (!texto) return false;
-  return [palabra, ...equivalentes(palabra)].some((p) => new RegExp("(^| )" + escaparRe(p) + "( |$)").test(texto));
+  return [palabra, ...equivalentes(palabra)].some((p) => contieneFrase(texto, p));
 }
 
 // ─── Corrección de errores de tipeo ────────────────────────────────────────────────────────
 
 /** Versión "como suena" en castellano rioplatense: b/v, s/z/c, ll/y/i, h muda, qu/k/c. */
-function fonetica(p: string): string {
+export function fonetica(p: string): string {
   return p
     .replace(/x/g, "ks")
     .replace(/ch/g, "x")
@@ -238,7 +254,7 @@ function fonetica(p: string): string {
 }
 
 /** Distancia de edición con transposiciones (Damerau, versión OSA). Corta apenas supera `max`. */
-function distancia(a: string, b: string, max: number): number {
+export function distancia(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   const n = a.length, m = b.length;
   let prev2: number[] = [];
@@ -287,7 +303,7 @@ export interface LugarPedido {
 }
 
 /** No son un lugar por sí solos aunque estén cargados como barrio. */
-const NO_ES_LUGAR = /^(centro|microcentro|norte|sur|este|oeste|buenos aires|argentina|gba|otros?|zona .*|g b a.*|ruta.*|km.*|barrio|casco .*)$|\d/;
+export const NO_ES_LUGAR = /^(centro|microcentro|norte|sur|este|oeste|buenos aires|argentina|gba|otros?|zona .*|g b a.*|ruta.*|km.*|barrio|casco .*)$|\d/;
 /** Después de estas, lo que sigue es una calle: "calle moreno", "av san martin". */
 const ANTES_DE_CALLE = new Set(["calle", "avenida", "pasaje", "diagonal", "bulevar", "camino", "esquina", "ruta"]);
 /** Si al número le sigue una de estas, no es la altura de una calle. */
@@ -340,7 +356,7 @@ export function crearVocabulario(
 }
 
 /** "villa udaondo" → "Villa Udaondo" (las palabras de unión quedan en minúscula). */
-function enTitulo(s: string): string {
+export function enTitulo(s: string): string {
   return s.split(" ").map((w, i) => (i > 0 && /^(de|del|la|las|los|el|y)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 }
 
@@ -406,6 +422,17 @@ const vocabularioMinimo = () => (vocabularioDelRubro ??= crearVocabulario([]));
  * dos letras y los números no se corrigen: "ph", "av", "689" son demasiado ambiguos.
  */
 function corregirPalabra(palabra: string, voc: Vocabulario): string | null {
+  let hechas = corregidas.get(voc);
+  if (!hechas) corregidas.set(voc, (hechas = new Map()));
+  const ya = hechas.get(palabra);
+  if (ya !== undefined) return ya;
+  const c = corregirSinMemoria(palabra, voc);
+  recordar(hechas, palabra, c);
+  return c;
+}
+const corregidas = new WeakMap<Vocabulario, Map<string, string | null>>();
+
+function corregirSinMemoria(palabra: string, voc: Vocabulario): string | null {
   if (palabra.length < 3 || /\d/.test(palabra)) return null;
   if (voc.palabras.has(palabra)) return null;
   if (equivalentes(palabra).length) return null;
@@ -539,6 +566,18 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
     return { valor, hasta };
   };
   const marcar = (desde: number, hasta: number) => { for (let k = desde; k <= hasta; k++) usadas.add(k); };
+  /** "hasta USD 60.000", "hasta de $ 400 mil": dónde arranca el monto, salteando "de" y la moneda. */
+  const montoTras = (i: number): { valor: number; hasta: number; desde: number } | null => {
+    let k = i;
+    let moneda: "usd" | "ars" | undefined;
+    while (k < i + 3 && (palabras[k] === "de" || MONEDA_USD.has(palabras[k]) || MONEDA_ARS.has(palabras[k]) || (palabras[k] === "s" && moneda))) {
+      if (palabras[k] !== "de" && palabras[k] !== "s") moneda = MONEDA_USD.has(palabras[k]) ? "usd" : "ars";
+      k++;
+    }
+    const m = monto(k);
+    if (m && moneda) r.moneda = moneda;
+    return m && { ...m, desde: k };
+  };
 
   // LUGARES primero, antes de que "villa", "campo" o "san" se lean como otra cosa.
   const lugares = lugaresEnFrase(palabras, voc);
@@ -591,11 +630,11 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
 
     // Precio: "hasta 100 mil", "menos de 80000", "desde 50 mil", "entre 50 y 80 mil".
     if (p === "entre") {
-      const a = monto(i + 1);
-      const y = a && palabras[a.hasta + 1] === "y" ? monto(a.hasta + 2) : null;
+      const a = montoTras(i + 1);
+      const y = a && palabras[a.hasta + 1] === "y" ? montoTras(a.hasta + 2) : null;
       if (a && y) {
         // "entre 50 y 80 mil": el "mil" del segundo vale para los dos.
-        const min = a.valor < 1000 && y.valor >= 1000 && palabras[a.hasta] !== "mil" ? a.valor * (y.valor / numero(palabras[a.hasta + 2])!) : a.valor;
+        const min = a.valor < 1000 && y.valor >= 1000 && palabras[a.hasta] !== "mil" ? a.valor * (y.valor / numero(palabras[y.desde])!) : a.valor;
         r.precioMin = min;
         r.precioMax = y.valor;
         marcar(i, y.hasta);
@@ -603,9 +642,8 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
       }
     }
     if (PRECIO_HASTA.has(p) || PRECIO_DESDE.has(p)) {
-      const salto = sig === "de" ? 2 : 1;
-      const m = monto(i + salto);
-      if (m && (m.valor >= 1000 || palabras[m.hasta] === "mil" || /k$/.test(palabras[i + salto]))) {
+      const m = montoTras(i + 1);
+      if (m && (m.valor >= 1000 || palabras[m.hasta] === "mil" || /k$/.test(palabras[m.desde]))) {
         if (PRECIO_HASTA.has(p)) r.precioMax = m.valor; else r.precioMin = m.valor;
         marcar(i, m.hasta);
         continue;
@@ -1100,7 +1138,7 @@ export function sugerir<T>(items: T[], b: BusquedaInterpretada, aDatos: (item: T
   return { items: [], motivo: "ninguna" };
 }
 
-const NOMBRE_COMODIDAD: Record<string, string> = {
+export const NOMBRE_COMODIDAD: Record<string, string> = {
   credito: "apto crédito", estrenar: "a estrenar", aire: "con aire acondicionado", mascotas: "apto mascotas",
   financiado: "con financiación", escritura: "con escritura", permuta: "acepta permuta", gas: "con gas natural",
   country: "en country", esquina: "en esquina", jardin: "con jardín", balcon: "con balcón", galeria: "con galería",

@@ -24,6 +24,8 @@ import {
   type Sugerencias,
   type Vocabulario,
 } from "@/lib/buscador";
+import { crearIndice } from "@/lib/completar";
+import { BuscadorVivo } from "@/components/ui/buscador-vivo";
 import type { Propiedad } from "@/types";
 
 // Catálogo de propiedades: filtrado + orden 100% en memoria (instantáneo, sin
@@ -309,6 +311,10 @@ export function CatalogoBrowser({
   // corregir errores de tipeo sale de esos mismos datos (barrios, calles, títulos reales).
   const datos = useMemo(() => new Map(propiedades.map((p) => [p, datosBuscables(p)])), [propiedades]);
   const vocabulario = useMemo(() => crearVocabulario(Array.from(datos.values())), [datos]);
+  const indice = useMemo(
+    () => crearIndice(Array.from(datos.values()), vocabulario, propiedades.flatMap((p) => [p.barrio, p.zona, p.ciudad])),
+    [datos, vocabulario, propiedades],
+  );
 
   const set = useCallback((key: keyof Filters, value: string) => {
     // Updater PURO: nada de side effects acá. Antes llamaba a sync() adentro
@@ -556,15 +562,18 @@ export function CatalogoBrowser({
       >
         {/* El buscador ocupa la fila entera en mobile: es el filtro que más se
             usa y de media columna no entraba el placeholder. */}
-        <div className="col-span-2 flex items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 lg:col-span-1 lg:min-w-56 lg:flex-1">
+        <div className="relative col-span-2 flex items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 lg:col-span-1 lg:min-w-56 lg:flex-1">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             type="search"
             value={f.q}
             onChange={(e) => set("q", e.target.value)}
-            placeholder="Calle, barrio, ciudad o palabra clave"
-            className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground lg:h-9"
+            placeholder="Casa con pileta en Castelar, una calle, un código"
+            aria-label="Buscar en el catálogo"
+            autoComplete="off"
+            className="h-11 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm lg:h-9"
           />
+          <BuscadorVivo query={f.q} indice={indice} onElegir={(frase) => set("q", frase)} className="lg:min-w-[380px]" />
         </div>
 
         <Select value={f.operacion} onValueChange={(v) => set("operacion", String(v))}>
