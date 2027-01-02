@@ -2,7 +2,8 @@
 // MOTOR DE BÚSQUEDA DE PROPIEDADES — EL MISMO EN EL CRM Y EN LA WEB (16/11)
 //
 // ⚠️ ESPEJO EXACTO: CRM `utils/buscador.ts` ⇄ web `src/lib/buscador.ts`. Es el MISMO archivo
-// copiado tal cual (sin imports ni dependencias, a propósito). Si cambiás uno, copiá el otro.
+// copiado tal cual (solo importa `./lugares`, que también es espejo). Si cambiás uno, copiá el otro:
+// la prueba pruebas/buscador.test.ts del CRM avisa si la copia quedó distinta.
 //
 // POR QUÉ UNO SOLO: Nacho (16/11) "tiene que haber el mejor buscador posible y unificado…
 // errores de ortografía también… que esté en los dos el mejor". Hasta hoy el CRM buscaba con
@@ -29,6 +30,8 @@
 // Deliberadamente SIN IA ni servicios externos: el catálogo son cientos de fichas y la frase es
 // corta; todo corre en el navegador en milisegundos y no cuesta nada por búsqueda.
 // ═══════════════════════════════════════════════════════════════════════════════════════════
+
+import { ALIAS_LUGARES, LUGARES_CONOCIDOS, REGIONES } from "./lugares";
 
 // Rango de marcas diacríticas (U+0300–U+036F) armado con códigos: escrito como literal se
 // rompe al copiar el archivo entre editores, y `\p{M}` exige ES2018 (la web compila a ES2017).
@@ -71,7 +74,7 @@ const TIPOS: { valor: string; alias: string[]; incluye?: string[]; enTitulo?: Re
   { valor: "Chalet", alias: ["chalet", "chalets"], enTitulo: /\bchalet\b/ },
   { valor: "Dúplex", alias: ["duplex", "duplexs", "duplexes", "triplex"], incluye: ["duplex"], enTitulo: /\b(duplex|triplex)\b/ },
   { valor: "PH", alias: ["ph"], enTitulo: /\bph\b/ },
-  { valor: "Terreno", alias: ["terreno", "terrenos", "lote", "lotes", "loteo"], incluye: ["lote"] },
+  { valor: "Terreno", alias: ["terreno", "terrenos", "lote", "lotes", "loteo", "fraccion", "fracciones", "parcela", "parcelas"], incluye: ["lote"] },
   // Por título también: "CASA CON LOCAL AL FRENTE" es una opción para quien busca un local.
   { valor: "Local", alias: ["local", "locales", "comercio", "negocio"], enTitulo: /\blocal(es)?\b/ },
   { valor: "Oficina", alias: ["oficina", "oficinas", "consultorio"] },
@@ -128,7 +131,17 @@ const VACIAS = new Set([
   "en", "de", "del", "la", "el", "los", "las", "un", "una", "por", "para", "con", "y", "o", "a", "al",
   "busco", "buscando", "quiero", "necesito", "zona", "calle", "que", "tenga", "tiene", "apto", "apta",
   "acondicionado", "natural", "barrio", "nro", "numero", "propiedad", "propiedades", "inmueble",
+  // 02/01/2027: cómo escribe la gente. Ninguna describe una propiedad, y antes eran obligatorias:
+  // "busco lotes disponibles en moreno" daba 5 de 12.
+  "buscar", "busca", "buscamos", "quisiera", "queremos", "queria", "necesitamos", "me", "mi", "nos", "interesa",
+  "interesan", "tenes", "tienen", "hay", "algun", "alguna", "algo", "ver", "info", "hola", "es", "sea", "que",
+  "este", "esten", "esta", "solo", "disponible", "disponibles", "barato", "barata", "baratos", "baratas",
+  "economico", "economica", "economicos", "economicas", "lindo", "linda", "ubicado", "ubicada", "dentro", "cerca",
+  "partido", "localidad", "ciudad", "provincia", "pcia", "hectareas", "hectarea", "ha", "has", "se", "su",
 ]);
+
+/** "lote en moreno buenos aires": decir la provincia no achica nada, casi todo está ahí. */
+const PROVINCIA_DICHA = ["provincia de buenos aires", "pcia de buenos aires", "buenos aires", "bs as", "bsas", "argentina"];
 
 /**
  * Abreviaturas de calles y nombres: LA MISMA LISTA que tenía la función SQL del CRM
@@ -180,6 +193,15 @@ function equivalentes(palabra: string): string[] {
   out.delete(palabra);
   return Array.from(out);
 }
+
+const LARGA = new Map(ABREVIATURAS);
+/** Un nombre de lugar listo para comparar: sin tildes ni signos y con las abreviaturas abiertas. */
+const canonico = (s: string | null | undefined): string =>
+  textoBuscable(s).split(" ").map((w) => LARGA.get(w) ?? w).join(" ");
+
+/** "villa rosa" está en "villa rosa pilar", pero "merlo" no está en "merlos". */
+const contieneFrase = (texto: string | undefined, frase: string): boolean =>
+  !!texto && (" " + texto + " ").includes(" " + frase + " ");
 
 const escaparRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -242,14 +264,43 @@ function distancia(a: string, b: string, max: number): number {
 export interface Vocabulario {
   palabras: Map<string, number>;
   fonetica: Map<string, string>;
+  /** Lugares que se reconocen en la frase, por nombre completo ("paso del rey"). */
+  lugares: Map<string, LugarConocido>;
 }
+
+interface LugarConocido {
+  nombre: string;
+  lat?: number;
+  lng?: number;
+}
+
+/** Un lugar nombrado en la búsqueda. */
+export interface LugarPedido {
+  /** Cómo se muestra: "Morón", "Zona Oeste". */
+  nombre: string;
+  /** Las formas en que puede estar cargado ("san martin", "general san martin"). */
+  claves: string[];
+  /** Zonas: los partidos que abarcan. */
+  partidos?: string[];
+  lat?: number;
+  lng?: number;
+}
+
+/** No son un lugar por sí solos aunque estén cargados como barrio. */
+const NO_ES_LUGAR = /^(centro|microcentro|norte|sur|este|oeste|buenos aires|argentina|gba|otros?|zona .*|g b a.*|ruta.*|km.*|barrio|casco .*)$|\d/;
+/** Después de estas, lo que sigue es una calle: "calle moreno", "av san martin". */
+const ANTES_DE_CALLE = new Set(["calle", "avenida", "pasaje", "diagonal", "bulevar", "camino", "esquina", "ruta"]);
+/** Si al número le sigue una de estas, no es la altura de una calle. */
+const NO_ES_ALTURA = new Set(["m2", "mil", "millon", "millones", ...Array.from(MONEDA_USD), ...Array.from(MONEDA_ARS)]);
 
 /**
  * Arma el vocabulario de corrección a partir del catálogo cargado. Se llama UNA vez por catálogo
  * (memoizado) y se pasa a `interpretarBusqueda`. Sin vocabulario, igual se corrigen las palabras
  * del rubro (tipos, operaciones, comodidades).
  */
-export function crearVocabulario(datos: Pick<DatosBuscables, "texto" | "extra">[]): Vocabulario {
+export function crearVocabulario(
+  datos: Pick<DatosBuscables, "texto" | "extra" | "barrioBuscable" | "ciudadBuscable" | "provinciaBuscable" | "lat" | "lng">[],
+): Vocabulario {
   const palabras = new Map<string, number>();
   const sumar = (texto: string | undefined, peso: number) => {
     for (const w of (texto ?? "").split(" ")) {
@@ -262,10 +313,90 @@ export function crearVocabulario(datos: Pick<DatosBuscables, "texto" | "extra">[
     sumar(d.extra, 1);
   }
   for (const w of Array.from(DOMINIO)) palabras.set(w, (palabras.get(w) ?? 0) + 1000);
+
+  // Lugares: los conocidos (con o sin stock) y los que aparecen cargados en las propiedades.
+  const lugares = new Map<string, LugarConocido>();
+  for (const [nombre, lat, lng] of LUGARES_CONOCIDOS) {
+    const k = canonico(nombre);
+    lugares.set(k, { nombre, lat, lng });
+    sumar(k, 1);
+  }
+  const sumarLugar = (nombre: string | undefined, d: { lat?: number; lng?: number }) => {
+    if (!nombre || nombre.length < 3 || NO_ES_LUGAR.test(nombre)) return;
+    // "barrio parque leloir" también se busca como "parque leloir".
+    for (const k of [nombre, nombre.replace(/^barrio /, "")]) {
+      if (k.length < 3 || NO_ES_LUGAR.test(k) || lugares.has(k)) continue;
+      lugares.set(k, { nombre: enTitulo(k), lat: d.lat, lng: d.lng });
+    }
+  };
+  for (const d of datos) {
+    sumarLugar(d.barrioBuscable, d);
+    sumarLugar(d.ciudadBuscable, d);
+    if (d.provinciaBuscable) sumarLugar(d.provinciaBuscable, {});
+  }
   const fon = new Map<string, string>();
   palabras.forEach((_, w) => fon.set(w, fonetica(w)));
-  return { palabras, fonetica: fon };
+  return { palabras, fonetica: fon, lugares };
 }
+
+/** "villa udaondo" → "Villa Udaondo" (las palabras de unión quedan en minúscula). */
+function enTitulo(s: string): string {
+  return s.split(" ").map((w, i) => (i > 0 && /^(de|del|la|las|los|el|y)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+}
+
+interface LugarEnFrase { desde: number; hasta: number; lugar?: LugarPedido; calle?: string }
+
+/**
+ * Los lugares nombrados en la frase, por NOMBRE COMPLETO y quedándose con el más largo ("castelar
+ * sur" antes que "castelar"). Con una altura al lado es una calle: "moreno 2269" no es Moreno.
+ */
+function lugaresEnFrase(palabras: string[], voc: Vocabulario): LugarEnFrase[] {
+  const abiertas = palabras.map((p) => LARGA.get(p) ?? p);
+  const encontrados: LugarEnFrase[] = [];
+  for (let i = 0; i < palabras.length; i++) {
+    for (let largo = Math.min(6, palabras.length - i); largo >= 1; largo--) {
+      const clave = abiertas.slice(i, i + largo).join(" ");
+      const region = REGIONES.find((x) => x.alias.includes(clave));
+      const destino = ALIAS_LUGARES[clave] ?? (clave === "san martin" ? "general san martin" : undefined);
+      const conocido = voc.lugares.get(clave) ?? (destino ? voc.lugares.get(destino) : undefined);
+      if (!region && !conocido && !destino) continue;
+      // "campo" o "quinta" solas son un tipo de propiedad, no un lugar.
+      if (largo === 1 && DOMINIO.has(clave)) continue;
+      const fin = i + largo;
+      const conAltura = /^\d{2,5}$/.test(palabras[fin] ?? "") && !NO_ES_ALTURA.has(palabras[fin + 1] ?? "")
+        && !PALABRAS_AMB.has(palabras[fin + 1] ?? "") && !PALABRAS_DORM.has(palabras[fin + 1] ?? "");
+      if (!region && (conAltura || ANTES_DE_CALLE.has(abiertas[i - 1] ?? ""))) {
+        encontrados.push({ desde: i, hasta: fin - 1, calle: clave });
+        i = fin - 1;
+        break;
+      }
+      const claves = Array.from(new Set([clave, destino].filter((k): k is string => !!k)));
+      const punto = (destino ? voc.lugares.get(destino) : undefined) ?? conocido;
+      encontrados.push({
+        desde: i,
+        hasta: fin - 1,
+        lugar: region
+          ? { nombre: region.nombre, claves: region.alias, partidos: region.partidos }
+          : { nombre: punto?.nombre ?? enTitulo(destino ?? clave), claves, lat: punto?.lat, lng: punto?.lng },
+      });
+      i = fin - 1;
+      break;
+    }
+  }
+  return encontrados;
+}
+
+/**
+ * Palabras castellanas / apellidos y topónimos de Córdoba que son válidos tal cual aunque ninguna
+ * propiedad las tenga hoy en el catálogo. Nunca se corrigen.
+ * CAUSA del bug "castillo" → "casullo" (20/12/2026, visto en la web; este archivo es su espejo):
+ * "castillo" no estaba en el vocabulario (se arma solo con lo que hay cargado) y "casullo" sí; están a
+ * 2 ediciones y el tope de corrección para palabras de 6+ letras es 2, así que se "corregía" una
+ * palabra bien escrita.
+ */
+const PALABRAS_VALIDAS = new Set<string>([
+  "castillo", "castilla", "castro", "castelli", "castellanos", "castagnino",
+]);
 
 let vocabularioDelRubro: Vocabulario | null = null;
 const vocabularioMinimo = () => (vocabularioDelRubro ??= crearVocabulario([]));
@@ -278,6 +409,9 @@ function corregirPalabra(palabra: string, voc: Vocabulario): string | null {
   if (palabra.length < 3 || /\d/.test(palabra)) return null;
   if (voc.palabras.has(palabra)) return null;
   if (equivalentes(palabra).length) return null;
+  if (PALABRAS_VALIDAS.has(palabra)) return null;
+  // Las de unión están bien escritas: "busco" se corregía a "busca" y pasaba a ser obligatoria.
+  if (VACIAS.has(palabra) || NO_SON_TEXTO.has(palabra)) return null;
   // Comienzo de una palabra conocida ("castel" → castelar): es una búsqueda a medio escribir,
   // no un error.
   let esComienzo = false;
@@ -297,6 +431,10 @@ function corregirPalabra(palabra: string, voc: Vocabulario): string | null {
     // Suena igual ("lusuriaga" / "luzuriaga") cuenta casi como idéntica.
     const d = voc.fonetica.get(w) === fon ? 0.5 : distancia(palabra, w, max);
     if (d > max) return;
+    // Dos ediciones de las que cambian el largo (una letra distinta MÁS una de sobra/faltante) no
+    // son un error de tipeo típico: son otra palabra ("castillo"/"casullo"). Un tipeo así se
+    // corrige solo si suena igual (d = 0.5, ya resuelto arriba).
+    if (d >= 2 && w.length !== palabra.length) return;
     if (corta && d >= 1 && !DOMINIO.has(w)) return;
     // La primera letra rara vez se equivoca: a igual distancia, gana la que empieza igual.
     const ajuste = w[0] === palabra[0] ? 0 : 0.25;
@@ -329,14 +467,16 @@ export interface BusquedaInterpretada {
   /** Claves de COMODIDADES que la propiedad tiene que tener / no tener ("sin pileta"). */
   comodidades?: string[];
   sinComodidades?: string[];
-  /** Lo que sobró: se busca palabra por palabra (dirección, barrio, ciudad, código…). */
+  /** Metros pedidos. "300 m2" es ALREDEDOR de 300 (`superficie`); "más de 300 m2", un mínimo. */
+  superficie?: number;
+  superficieMin?: number;
+  superficieMax?: number;
+  /** Lugares nombrados. La propiedad tiene que QUEDAR ahí: que la calle se llame igual no alcanza. */
+  lugares?: LugarPedido[];
+  /** "calle moreno", "moreno 2269": el nombre es de la calle, no de la localidad. */
+  calle?: string;
+  /** Lo que sobró: se busca palabra por palabra (dirección, código, nombre de un barrio cerrado…). */
   texto: string;
-  /**
-   * La frase sin lo que se pasó a operación/tipo/ambientes/dormitorios: es lo que la web deja
-   * en la caja de búsqueda cuando reparte esas partes en sus filtros (así el precio y las
-   * comodidades no se pierden en el camino).
-   */
-  resto: string;
   /** Palabras corregidas, para mostrar "buscando «moreno»" cuando se escribió "moreon". */
   correcciones: { de: string; a: string }[];
 }
@@ -353,9 +493,9 @@ const numero = (p: string | undefined): number | null => {
  *
  * @example
  *   interpretarBusqueda("casa en venta")                → { operacion:"venta", tipo:"Casa", texto:"" }
- *   interpretarBusqueda("depto alquiler moreno")        → { operacion:"alquiler", tipo:"Departamento", texto:"moreno" }
+ *   interpretarBusqueda("depto alquiler moreno")        → { operacion:"alquiler", tipo:"Departamento", lugares:[Moreno] }
  *   interpretarBusqueda("casa con pileta hasta 120 mil") → { tipo:"Casa", comodidades:["pileta"], precioMax:120000 }
- *   interpretarBusqueda("departamneto en moreon", voc)   → { tipo:"Departamento", texto:"moreno", correcciones:[…] }
+ *   interpretarBusqueda("departamneto en moreon", voc)   → { tipo:"Departamento", lugares:[Moreno], correcciones:[…] }
  */
 export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario): BusquedaInterpretada {
   const voc = vocabulario ?? vocabularioMinimo();
@@ -363,22 +503,29 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
   const previo = normalizar(consulta)
     .replace(/u\$s|us\$|u\$d|usd/g, " usd ")
     .replace(/\$/g, " pesos ")
+    // Metros: "300 m²", "300 mts", "300 metros cuadrados", "10x30" y "2 hectáreas" → "N m2".
+    .replace(/(\d{1,3})\s*[x×]\s*(\d{1,3})(?:\s*(?:m2|m²|mts?|metros?|m))?(?![\da-z])/g, (_, a, b) => ` ${Number(a) * Number(b)} m2 `)
+    .replace(/(\d[\d.]*)(?:,\d{1,2})?\s*(?:m²|mts²|(?:mts?\.?|metros?|m)\s*(?:cuadrados|cuadrado|cuad|2)?)(?![\da-z])/g, "$1 m2 ")
+    .replace(/(\d+)(?:[.,](\d))?\s*(?:hectareas?|has?)(?![\da-z])/g, (_, e, d) => ` ${Math.round(Number(e + "." + (d ?? 0)) * 10000)} m2 hectareas `)
     .replace(/(\d+)[.,](\d+)\s*(millon|millones)\b/g, (_, e, d) => String(Math.round(Number(e + "." + d) * 1e6)))
     .replace(/(\d)(amb|dorm|hab|banos?)\b/g, "$1 $2");
   const limpio = textoBuscable(previo);
-  const vacia: BusquedaInterpretada = { texto: "", resto: "", correcciones: [] };
+  const vacia: BusquedaInterpretada = { texto: "", correcciones: [] };
   if (!limpio) return vacia;
 
   const correcciones: { de: string; a: string }[] = [];
-  const palabras = limpio.split(" ").map((p) => {
-    const c = corregirPalabra(p, voc);
+  const escritas = limpio.split(" ");
+  // Un lugar bien escrito no se corrige palabra por palabra: "san miguel" se volvía "san manuel".
+  const intocables = new Set<number>();
+  for (const l of lugaresEnFrase(escritas, voc)) for (let k = l.desde; k <= l.hasta; k++) intocables.add(k);
+  const palabras = escritas.map((p, i) => {
+    const c = intocables.has(i) ? null : corregirPalabra(p, voc);
     if (c) { correcciones.push({ de: p, a: c }); return c; }
     return p;
   });
 
   const r: BusquedaInterpretada = { ...vacia, correcciones };
   const usadas = new Set<number>();        // pasaron a un filtro
-  const usadasFiltroWeb = new Set<number>(); // de esas, las que la web reparte en sus filtros
   const comodidades = new Set<string>();
   const sinComodidades = new Set<string>();
 
@@ -391,9 +538,45 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
     else if (palabras[i + 1] === "millon" || palabras[i + 1] === "millones") { valor *= 1e6; hasta = i + 1; }
     return { valor, hasta };
   };
-  const marcar = (desde: number, hasta: number, web = false) => {
-    for (let k = desde; k <= hasta; k++) { usadas.add(k); if (web) usadasFiltroWeb.add(k); }
-  };
+  const marcar = (desde: number, hasta: number) => { for (let k = desde; k <= hasta; k++) usadas.add(k); };
+
+  // LUGARES primero, antes de que "villa", "campo" o "san" se lean como otra cosa.
+  const lugares = lugaresEnFrase(palabras, voc);
+  for (const l of lugares) {
+    marcar(l.desde, l.hasta);
+    const { lugar, calle } = l;
+    if (calle) { r.calle = calle; if (ANTES_DE_CALLE.has(LARGA.get(palabras[l.desde - 1] ?? "") ?? palabras[l.desde - 1] ?? "")) marcar(l.desde - 1, l.desde - 1); }
+    else if (lugar && !r.lugares?.some((x) => x.nombre === lugar.nombre)) r.lugares = [...(r.lugares ?? []), lugar];
+  }
+  // "moreno, buenos aires": la provincia dicha al final no agrega nada. Como calle, sí.
+  for (let i = 0; i < palabras.length; i++) {
+    const dicha = PROVINCIA_DICHA.find((x) => palabras.slice(i, i + x.split(" ").length).join(" ") === x);
+    if (!dicha || usadas.has(i) || ANTES_DE_CALLE.has(LARGA.get(palabras[i - 1] ?? "") ?? palabras[i - 1] ?? "")) continue;
+    const fin = i + dicha.split(" ").length;
+    if (!/^\d{2,5}$/.test(palabras[fin] ?? "")) marcar(i, fin - 1);
+  }
+
+  // METROS antes que el precio: "hasta 2000 m2" no es un precio.
+  for (let i = 0; i < palabras.length; i++) {
+    if (palabras[i] !== "m2" || usadas.has(i)) continue;
+    const n = Number(palabras[i - 1]);
+    if (!Number.isFinite(n) || n <= 0 || usadas.has(i - 1)) { marcar(i, i); continue; }
+    const antes = palabras[i - 2] === "de" ? palabras[i - 3] : palabras[i - 2];
+    const inicio = palabras[i - 2] === "de" && (PRECIO_HASTA.has(antes) || PRECIO_DESDE.has(antes)) ? i - 3 : i - 2;
+    // "a 300 metros de la estación" es una distancia.
+    if (palabras[i - 2] === "a") { marcar(i - 2, i); continue; }
+    if (palabras[i - 2] === "y" && /^\d+$/.test(palabras[i - 3] ?? "") && palabras[i - 4] === "entre") {
+      r.superficieMin = Number(palabras[i - 3]); r.superficieMax = n; marcar(i - 4, i); continue;
+    }
+    if (PRECIO_HASTA.has(antes)) { r.superficieMax = n; marcar(inicio, i); }
+    else if (PRECIO_DESDE.has(antes)) { r.superficieMin = n; marcar(inicio, i); }
+    else if (r.superficie != null) {
+      // "415 m2 750 m2": de uno a otro.
+      r.superficieMin = Math.min(r.superficie, n); r.superficieMax = Math.max(r.superficie, n);
+      r.superficie = undefined; marcar(i - 1, i);
+    } else if (r.superficieMin == null && r.superficieMax == null) { r.superficie = n; marcar(i - 1, i); }
+    else marcar(i - 1, i);
+  }
 
   for (let i = 0; i < palabras.length; i++) {
     if (usadas.has(i)) continue;
@@ -432,8 +615,8 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
     // "3 ambientes", "2 dorm", "dos baños", "2 cocheras": el número va con la palabra que sigue.
     const n = numero(p);
     if (n != null && sig && n <= 20) {
-      if (PALABRAS_AMB.has(sig) && r.ambientes == null) { r.ambientes = n; marcar(i, i + 1, true); continue; }
-      if (PALABRAS_DORM.has(sig) && r.dormitorios == null) { r.dormitorios = n; marcar(i, i + 1, true); continue; }
+      if (PALABRAS_AMB.has(sig) && r.ambientes == null) { r.ambientes = n; marcar(i, i + 1); continue; }
+      if (PALABRAS_DORM.has(sig) && r.dormitorios == null) { r.dormitorios = n; marcar(i, i + 1); continue; }
       if (PALABRAS_BANO.has(sig) && r.banos == null) { r.banos = n; marcar(i, i + 1); continue; }
       if (PALABRAS_COCHERA.has(sig) && r.cocheras == null) { r.cocheras = n; marcar(i, i + 1); continue; }
     }
@@ -454,11 +637,17 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
 
     if (!r.operacion) {
       const op = OPERACIONES.find((o) => o.alias.includes(p));
-      if (op) { r.operacion = op.valor; marcar(i, i, true); continue; }
+      if (op) { r.operacion = op.valor; marcar(i, i); continue; }
     }
     if (!r.tipo) {
       const t = TIPOS.find((x) => x.alias.includes(p));
-      if (t) { r.tipo = t.valor; marcar(i, i, true); continue; }
+      if (t) {
+        // "casa quinta" es una quinta; "casa de campo" no se toca (hay casas así cargadas como Casa).
+        const quinta = t.valor === "Casa" && /^quintas?$/.test(sig ?? "");
+        r.tipo = quinta ? "Quinta" : t.valor;
+        marcar(i, quinta ? i + 1 : i);
+        continue;
+      }
     }
 
     const com = COMODIDADES.find((c) => c.alias.includes(p));
@@ -475,7 +664,6 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
   if ((r.precioMin != null || r.precioMax != null) && !r.moneda) r.moneda = r.operacion === "alquiler" ? "ars" : "usd";
 
   r.texto = palabras.filter((p, i) => !usadas.has(i) && !VACIAS.has(p) && !NO_SON_TEXTO.has(p)).join(" ").trim();
-  r.resto = palabras.filter((p, i) => !usadasFiltroWeb.has(i) && !VACIAS.has(p) || (!usadasFiltroWeb.has(i) && (p === "con" || p === "sin"))).join(" ").trim();
   return r;
 }
 
@@ -483,6 +671,7 @@ export function interpretarBusqueda(consulta: string, vocabulario?: Vocabulario)
 export function busquedaVacia(b: BusquedaInterpretada): boolean {
   return !b.operacion && !b.tipo && !b.texto && !b.ambientes && !b.dormitorios && !b.banos
     && b.cocheras == null && b.precioMin == null && b.precioMax == null
+    && b.superficie == null && b.superficieMin == null && b.superficieMax == null && !b.lugares?.length && !b.calle
     && !b.comodidades?.length && !b.sinComodidades?.length;
 }
 
@@ -519,6 +708,22 @@ export interface DatosBuscables {
   tituloBuscable: string;
   /** Barrio, zona, ciudad y ubicación: coincidir acá pesa más en el orden. */
   ubicacionBuscable?: string;
+  /** Dónde QUEDA, por separado: la localidad exacta va antes que el resto del partido. */
+  barrioBuscable?: string;
+  /** Solo si dice algo distinto del barrio (barrio "Moreno", zona "La Reja"). */
+  zonaBuscable?: string;
+  ciudadBuscable?: string;
+  /** La calle, sin la localidad que a veces va atrás de la coma. */
+  direccionBuscable?: string;
+  /** Vacía para Buenos Aires: casi todo está ahí y no distingue nada. */
+  provinciaBuscable?: string;
+  lat?: number;
+  lng?: number;
+  /** Metros del lote o totales, y cubiertos. Sin dato, no se descarta por metros. */
+  superficieBuscable?: number;
+  cubiertaBuscable?: number;
+  /** Comodidades que solo nombra la descripción (la web no la baja entera al catálogo). */
+  comodidadesTexto?: string;
   /** Descripción: solo se mira si no hay nada exacto en lo de arriba. */
   extra?: string;
 }
@@ -555,6 +760,14 @@ export function datosBuscables(
     precio_visible?: boolean | null;
     tags?: string[] | null;
     descripcion?: string | null;
+    provincia?: string | null;
+    coordenadas_lat?: number | string | null;
+    coordenadas_lng?: number | string | null;
+    superficie_total?: number | string | null;
+    superficie_cubierta?: number | string | null;
+    metros_cubiertos?: number | string | null;
+    /** Web: ver `comodidadesEnTexto`. */
+    comodidades_texto?: string | null;
   },
   opciones: { sinDescripcion?: boolean } = {},
 ): DatosBuscables {
@@ -564,6 +777,18 @@ export function datosBuscables(
   const moneda = p.moneda ?? (esAlquiler ? p.moneda_alquiler : p.moneda_venta) ?? null;
   // "G.B.A. Zona Oeste | Moron | Castelar": los separadores se vuelven espacios.
   const ubicacion = textoBuscable([p.barrio, p.zona, p.ciudad, p.location_short].filter(Boolean).join(" "));
+  const num = (v: number | string | null | undefined): number | undefined => {
+    const n = Number(v);
+    return v != null && v !== "" && Number.isFinite(n) && n !== 0 ? n : undefined;
+  };
+  // "Trujui (Cruce Castelar)" queda en Trujui; "Centro (Capital Federal)", en Capital Federal.
+  const lugar = (s: string | null | undefined): string => {
+    const afuera = canonico((s ?? "").replace(/\(.*\)/, " "));
+    return afuera && !NO_ES_LUGAR.test(afuera) ? afuera : canonico(s);
+  };
+  const provincia = canonico(p.provincia);
+  const barrio = lugar(p.barrio) || lugar(p.zona);
+  const zona = lugar(p.zona);
   return {
     codigo: p.tokko_id ? normalizar(p.tokko_id) : undefined,
     tipo: normalizar(p.tipo_propiedad),
@@ -576,6 +801,16 @@ export function datosBuscables(
     monedaBuscable: monedaNormal(moneda),
     tituloBuscable: textoBuscable(p.titulo),
     ubicacionBuscable: ubicacion,
+    barrioBuscable: barrio || undefined,
+    zonaBuscable: zona && zona !== barrio && !NO_ES_LUGAR.test(zona) ? zona : undefined,
+    direccionBuscable: canonico((p.direccion_publica ?? "").split(",")[0]) || undefined,
+    ciudadBuscable: lugar(p.ciudad) || undefined,
+    provinciaBuscable: provincia && provincia !== "buenos aires" ? provincia : undefined,
+    lat: num(p.coordenadas_lat),
+    lng: num(p.coordenadas_lng),
+    superficieBuscable: num(p.superficie_total),
+    cubiertaBuscable: num(p.superficie_cubierta) ?? num(p.metros_cubiertos),
+    comodidadesTexto: p.comodidades_texto || undefined,
     texto: textoBuscable(
       // Sin tokko_id: los manuales son "manual-<uuid>" y buscar "manual" los traía a todos. El
       // código exacto se compara aparte (`id`).
@@ -585,6 +820,17 @@ export function datosBuscables(
     ),
     extra: opciones.sinDescripcion ? undefined : textoBuscable(p.descripcion) || undefined,
   };
+}
+
+/**
+ * Las comodidades que nombra una descripción ("pileta quincho"). La web lo calcula en el servidor:
+ * el catálogo no baja las descripciones (~70 KB) y por eso "casa con pileta" daba un número en la
+ * home y otro en el catálogo.
+ */
+export function comodidadesEnTexto(descripcion: string | null | undefined): string {
+  const t = textoBuscable(descripcion);
+  if (!t) return "";
+  return COMODIDADES.filter((c) => c.alias.some((a) => empiezaPalabra(a, t))).map((c) => c.clave).join(" ");
 }
 
 // ─── Coincidencia y orden ──────────────────────────────────────────────────────────────────
@@ -610,8 +856,55 @@ export function esDelTipo(tipoPedido: string, d: Pick<DatosBuscables, "tipo" | "
 const tieneComodidad = (clave: string, d: DatosBuscables, conDescripcion: boolean): boolean => {
   const c = COMODIDADES.find((x) => x.clave === clave);
   if (!c) return false;
+  if (conDescripcion && contieneFrase(d.comodidadesTexto, clave)) return true;
   return c.alias.some((a) => empiezaPalabra(a, d.texto) || (conDescripcion && empiezaPalabra(a, d.extra)));
 };
+
+const NO_ES_DONDE_QUEDA = / (?:permuta|sobre|cerca|minutos|cuadras|calle|av|avenida) /;
+
+/**
+ * ¿La propiedad queda en ese lugar? 3: es la localidad exacta · 2: una parte ("castelar sur" para
+ * "castelar") · 1: el partido, la zona o la provincia · 0: no.
+ */
+function enLugar(l: LugarPedido, d: DatosBuscables): number {
+  if (l.partidos) {
+    const ciudad = d.ciudadBuscable ?? "";
+    return l.partidos.some((p) => ciudad === p || d.barrioBuscable === p) || l.claves.some((k) => contieneFrase(d.barrioBuscable, k)) ? 1 : 0;
+  }
+  let mejor = 0;
+  for (const k of l.claves) {
+    if (d.barrioBuscable === k || (!d.barrioBuscable && d.ciudadBuscable === k)) return 3;
+    if (contieneFrase(d.barrioBuscable, k) || contieneFrase(d.zonaBuscable, k)) mejor = Math.max(mejor, 2);
+    else if (contieneFrase(d.ciudadBuscable, k) || contieneFrase(d.provinciaBuscable, k)) mejor = Math.max(mejor, 1);
+    // El título cuenta: hay fichas de La Reja cargadas con barrio "Moreno". Menos lo que viene
+    // después de "acepta permuta por…", "sobre…" o "cerca de…", que no es donde queda.
+    else if (contieneFrase(canonico(d.tituloBuscable.split(NO_ES_DONDE_QUEDA)[0]), k)) mejor = Math.max(mejor, 1);
+    // Los barrios de la Ciudad están cargados como "ciudad" ("Palermo", "Nuñez").
+    else if (k === "capital federal" && d.provinciaBuscable === k) mejor = Math.max(mejor, 1);
+  }
+  return mejor;
+}
+
+/** De los resultados, cuántos quedan en la localidad pedida y no en otra del mismo partido. */
+export function cuantasEnLaLocalidad(b: BusquedaInterpretada, datos: DatosBuscables[]): number {
+  const l = b.lugares?.length === 1 ? b.lugares[0] : null;
+  return l && !l.partidos ? datos.filter((d) => enLugar(l, d) >= 2).length : datos.length;
+}
+
+/** Todos los lugares pedidos ("paso del rey moreno") o, si no hay ninguna así, cualquiera ("moreno y merlo"). */
+const cumpleLugares = (b: BusquedaInterpretada, d: DatosBuscables, cualquiera = false): boolean =>
+  !b.lugares?.length || (cualquiera ? b.lugares.some((l) => enLugar(l, d) > 0) : b.lugares.every((l) => enLugar(l, d) > 0));
+
+/** Margen de "300 m2": quien lo escribe quiere algo parecido, no un campo. */
+const CERCA_MIN = 0.75;
+const CERCA_MAX = 1.35;
+function cumpleMetros(b: BusquedaInterpretada, d: DatosBuscables): boolean {
+  const min = b.superficie != null ? b.superficie * CERCA_MIN : b.superficieMin;
+  const max = b.superficie != null ? b.superficie * CERCA_MAX : b.superficieMax;
+  if (min == null && max == null) return true;
+  const medidas = [d.superficieBuscable, d.cubiertaBuscable].filter((x): x is number => x != null && x > 0);
+  return !medidas.length || medidas.some((m) => (min == null || m >= min) && (max == null || m <= max));
+}
 
 /** Lo estructurado de la búsqueda (operación, tipo, números, precio, comodidades). */
 function cumpleEstructura(b: BusquedaInterpretada, d: DatosBuscables): boolean {
@@ -631,6 +924,7 @@ function cumpleEstructura(b: BusquedaInterpretada, d: DatosBuscables): boolean {
     if (b.precioMin != null && d.precioBuscable < b.precioMin) return false;
     if (b.precioMax != null && d.precioBuscable > b.precioMax) return false;
   }
+  if (!cumpleMetros(b, d)) return false;
   for (const c of b.comodidades ?? []) if (!tieneComodidad(c, d, true)) return false;
   for (const c of b.sinComodidades ?? []) if (tieneComodidad(c, d, false)) return false;
   return true;
@@ -645,9 +939,10 @@ function coincidePalabra(w: string, d: DatosBuscables, conDescripcion: boolean):
   return conDescripcion && empiezaPalabra(w, d.extra);
 }
 
-/** ¿La propiedad cumple la búsqueda? Cada palabra del texto libre tiene que aparecer. */
-export function coincideBusqueda(b: BusquedaInterpretada, d: DatosBuscables, conDescripcion = false): boolean {
-  if (!cumpleEstructura(b, d)) return false;
+/** ¿La propiedad cumple la búsqueda? Tiene que quedar en el lugar pedido y nombrar cada palabra libre. */
+export function coincideBusqueda(b: BusquedaInterpretada, d: DatosBuscables, conDescripcion = false, cualquierLugar = false): boolean {
+  if (!cumpleEstructura(b, d) || !cumpleLugares(b, d, cualquierLugar)) return false;
+  if (b.calle && !contieneFrase(d.direccionBuscable, b.calle)) return false;
   return palabrasLibres(b).every((w) => coincidePalabra(w, d, conDescripcion));
 }
 
@@ -663,6 +958,12 @@ export function puntaje(b: BusquedaInterpretada, d: DatosBuscables): number {
     if (empiezaPalabra(w, d.texto)) s += 1;
     else if (empiezaPalabra(w, d.extra)) s += 0.5;
   }
+  // La localidad exacta primero: "lote en moreno" arrancaba por Paso del Rey.
+  for (const l of b.lugares ?? []) s += [0, 6, 14, 20][enLugar(l, d)];
+  if (b.superficie != null) {
+    const medidas = [d.superficieBuscable, d.cubiertaBuscable].filter((x): x is number => x != null && x > 0);
+    s += medidas.length ? 4 * (1 - Math.min(1, Math.min(...medidas.map((m) => Math.abs(m - b.superficie!))) / b.superficie)) : -2;
+  }
   if (b.tipo && d.tipo === normalizar(b.tipo)) s += 1;
   // "2 ambientes" es un MÍNIMO (igual que los filtros), pero las que tienen exactamente eso van
   // primero: quien escribe "depto 2 ambientes" casi siempre quiere 2.
@@ -671,13 +972,14 @@ export function puntaje(b: BusquedaInterpretada, d: DatosBuscables): number {
   return s;
 }
 
-export type NivelBusqueda = "todo" | "exacto" | "descripcion" | "aproximado" | "nada";
+export type NivelBusqueda = "todo" | "exacto" | "descripcion" | "mencion" | "aproximado" | "nada";
 
 export interface ResultadoBusqueda<T> {
   items: T[];
   interpretacion: BusquedaInterpretada;
   /**
    * exacto: todo coincide · descripcion: alguna palabra está solo en la descripción ·
+   * mencion: no hay nada EN ese lugar, pero sí con ese nombre en la calle o el título ·
    * aproximado: ninguna cumple todo, son las que cumplen la mayoría (DECIRLO en pantalla) ·
    * nada: sin resultados · todo: búsqueda vacía.
    */
@@ -703,21 +1005,99 @@ export function buscarEn<T>(
       .sort((x, y) => y.s - x.s || x.i - y.i)
       .map((f) => f.item);
 
-  const exactos = filas.filter((f) => coincideBusqueda(b, f.d, false));
-  if (exactos.length) return { items: ordenar(exactos), interpretacion: b, nivel: "exacto" };
-
   const palabras = palabrasLibres(b);
-  if (palabras.length) {
-    const conDescripcion = filas.filter((f) => coincideBusqueda(b, f.d, true));
-    if (conDescripcion.length) return { items: ordenar(conDescripcion), interpretacion: b, nivel: "descripcion" };
+  const conLugar = !!b.lugares?.length;
+  // Dos lugares: primero lo que está en los dos ("paso del rey, moreno"); si no hay, en cualquiera.
+  for (const cualquiera of (b.lugares?.length ?? 0) > 1 ? [false, true] : [false]) {
+    const exactos = filas.filter((f) => coincideBusqueda(b, f.d, false, cualquiera));
+    if (exactos.length) return { items: ordenar(exactos), interpretacion: b, nivel: "exacto" };
+    if (palabras.length) {
+      const conDescripcion = filas.filter((f) => coincideBusqueda(b, f.d, true, cualquiera));
+      if (conDescripcion.length) return { items: ordenar(conDescripcion), interpretacion: b, nivel: "descripcion" };
+    }
   }
-  if (palabras.length >= 2) {
-    const minimo = Math.ceil(palabras.length / 2);
+  // "belgrano": no hay nada en Belgrano, pero sí en la calle Belgrano.
+  if (conLugar && b.lugares!.every((l) => !l.partidos)) {
+    const nombradas = filas.filter((f) => cumpleEstructura(b, f.d)
+      && b.lugares!.every((l) => l.claves.some((k) => contieneFrase(f.d.texto, k)))
+      && palabras.every((w) => coincidePalabra(w, f.d, true)));
+    if (nombradas.length) return { items: ordenar(nombradas), interpretacion: b, nivel: "mencion" };
+  }
+  // Las que cumplen la mayoría de las palabras. El lugar nunca se afloja acá: para eso está `sugerir`.
+  if (palabras.length >= 2 || (conLugar && palabras.length)) {
+    const minimo = conLugar ? 0 : Math.ceil(palabras.length / 2);
     const cuantas = (f: (typeof filas)[number]) => palabras.filter((w) => coincidePalabra(w, f.d, true)).length;
-    const parecidas = filas.filter((f) => cumpleEstructura(b, f.d) && cuantas(f) >= minimo);
+    const parecidas = filas.filter((f) => cumpleEstructura(b, f.d) && cumpleLugares(b, f.d, true) && cuantas(f) >= minimo);
     if (parecidas.length) return { items: ordenar(parecidas, cuantas), interpretacion: b, nivel: "aproximado" };
   }
   return { items: [], interpretacion: b, nivel: "nada" };
+}
+
+// ─── Cuando no hay: lo más parecido, dicho con todas las letras ────────────────────────────
+
+/** Kilómetros entre dos puntos (esfera; de sobra para "a 4 km"). */
+export function kilometros(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+  const y = (b.lat - a.lat) * rad;
+  return Math.sqrt(x * x + y * y) * 6371;
+}
+
+export interface Sugerencias<T> {
+  items: T[];
+  /**
+   * menos-detalles: mismo lugar y tipo, sin el resto de lo pedido · cerca: mismo tipo, a `km` como
+   * mucho · mismo-lugar: otra cosa en ese lugar · otras-zonas: mismo tipo, lejos o sin saber dónde ·
+   * ninguna: no hay nada parecido.
+   */
+  motivo: "menos-detalles" | "cerca" | "mismo-lugar" | "otras-zonas" | "ninguna";
+  /** A cuántos km está la más cercana (solo en "cerca"). */
+  km?: number;
+}
+
+const CERCA_KM = 15;
+const LEJOS_KM = 40;
+const TOPE_CERCA = 12;
+
+/**
+ * Qué mostrar cuando la búsqueda no dio nada. NUNCA "todo lo de ese tipo en el país": así "lote en
+ * Morón" mostraba los 35 lotes y parecía que el buscador no filtraba (reclamo de Máximo, 01/2027).
+ * Primero el mismo lugar con menos exigencias, después lo de ese tipo que esté cerca, después otra
+ * cosa en el mismo lugar. Lo de otras zonas solo si no quedó otra, y se dice.
+ */
+export function sugerir<T>(items: T[], b: BusquedaInterpretada, aDatos: (item: T) => DatosBuscables): Sugerencias<T> {
+  const filas = items.map((item) => ({ item, d: aDatos(item) }));
+  const con = (x: Partial<BusquedaInterpretada>): BusquedaInterpretada => ({ texto: "", correcciones: [], ...x });
+  const buscar = (x: BusquedaInterpretada) => filas.filter((f) => coincideBusqueda(x, f.d, true, true));
+  const { operacion, tipo, lugares } = b;
+
+  if (lugares?.length) {
+    const igual = buscar(con({ operacion, tipo, lugares }));
+    if (igual.length) return { items: igual.map((f) => f.item), motivo: "menos-detalles" };
+    const puntos = lugares.filter((l): l is LugarPedido & { lat: number; lng: number } => l.lat != null && l.lng != null);
+    const porDistancia = (max: number) => buscar(con({ operacion, tipo }))
+      .map((f) => ({ ...f, km: f.d.lat == null || f.d.lng == null ? Infinity : Math.min(...puntos.map((p) => kilometros(p, { lat: f.d.lat!, lng: f.d.lng! }))) }))
+      .filter((f) => f.km <= max)
+      .sort((x, y) => x.km - y.km)
+      .slice(0, TOPE_CERCA);
+    for (const max of tipo && puntos.length ? [CERCA_KM] : []) {
+      const cerca = porDistancia(max);
+      if (cerca.length) return { items: cerca.map((f) => f.item), motivo: "cerca", km: cerca[0].km };
+    }
+    const ahi = buscar(con({ operacion, lugares }));
+    if (ahi.length) return { items: ahi.map((f) => f.item), motivo: "mismo-lugar" };
+    if (puntos.length) {
+      const masLejos = porDistancia(LEJOS_KM);
+      if (masLejos.length) return { items: masLejos.map((f) => f.item), motivo: "cerca", km: masLejos[0].km };
+    }
+  }
+  if (operacion || tipo) {
+    const otras = buscar(con({ operacion, tipo }));
+    if (otras.length) return { items: otras.map((f) => f.item), motivo: "otras-zonas" };
+    const sinOperacion = tipo ? buscar(con({ tipo })) : [];
+    if (sinOperacion.length) return { items: sinOperacion.map((f) => f.item), motivo: "otras-zonas" };
+  }
+  return { items: [], motivo: "ninguna" };
 }
 
 const NOMBRE_COMODIDAD: Record<string, string> = {
@@ -733,6 +1113,7 @@ export function describirBusqueda(b: BusquedaInterpretada): string[] {
   const partes: string[] = [];
   if (b.tipo) partes.push(b.tipo);
   if (b.operacion) partes.push(b.operacion === "venta" ? "Venta" : "Alquiler");
+  for (const l of b.lugares ?? []) partes.push(l.nombre);
   if (b.ambientes) partes.push(`${b.ambientes}+ amb.`);
   if (b.dormitorios) partes.push(`${b.dormitorios}+ dorm.`);
   if (b.banos) partes.push(`${b.banos}+ baños`);
@@ -742,8 +1123,13 @@ export function describirBusqueda(b: BusquedaInterpretada): string[] {
   if (b.precioMin != null && b.precioMax != null) partes.push(`${mon} ${fmt(b.precioMin)} a ${fmt(b.precioMax)}`);
   else if (b.precioMax != null) partes.push(`hasta ${mon} ${fmt(b.precioMax)}`);
   else if (b.precioMin != null) partes.push(`desde ${mon} ${fmt(b.precioMin)}`);
+  if (b.superficie != null) partes.push(`cerca de ${fmt(b.superficie)} m²`);
+  else if (b.superficieMin != null && b.superficieMax != null) partes.push(`${fmt(b.superficieMin)} a ${fmt(b.superficieMax)} m²`);
+  else if (b.superficieMin != null) partes.push(`desde ${fmt(b.superficieMin)} m²`);
+  else if (b.superficieMax != null) partes.push(`hasta ${fmt(b.superficieMax)} m²`);
   for (const c of b.comodidades ?? []) partes.push(NOMBRE_COMODIDAD[c] ?? `con ${c}`);
   for (const c of b.sinComodidades ?? []) partes.push(`sin ${c}`);
+  if (b.calle) partes.push(`calle ${enTitulo(b.calle)}`);
   if (b.texto) partes.push(`"${b.texto}"`);
   return partes;
 }

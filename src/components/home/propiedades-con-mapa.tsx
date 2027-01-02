@@ -11,10 +11,13 @@ import {
   busquedaVacia,
   coincideBusqueda,
   crearVocabulario,
+  cuantasEnLaLocalidad,
   datosBuscables,
   describirBusqueda,
   interpretarBusqueda,
+  sugerir,
   type BusquedaInterpretada,
+  type Sugerencias,
   type DatosBuscables,
 } from "@/lib/buscador";
 import { scoreVidriera } from "@/lib/vidriera";
@@ -36,6 +39,9 @@ export type PuntoBuscable = PuntoMapa & DatosBuscables;
 /** Cuántas propiedades muestra la grilla (las demás, en el catálogo). */
 const EN_GRILLA = 6;
 
+/** Siempre la misma lista: una nueva por render recalcularía el mapa. */
+const SIN_RESULTADOS: Propiedad[] = [];
+
 const ordenar = (lista: Propiedad[]) => [...lista].sort((a, b) => scoreVidriera(b) - scoreVidriera(a));
 
 /** "Casa · Venta · “moreno”": lo que se entendió de la frase (mismo motor que el CRM). */
@@ -43,6 +49,25 @@ function describir(b: BusquedaInterpretada): string {
   const partes = describirBusqueda(b).join(" · ");
   const corr = b.correcciones.map((c) => `“${c.a}” (escribiste “${c.de}”)`).join(", ");
   return corr ? `${partes}. Corregimos ${corr}` : partes;
+}
+
+/** Qué es lo que se muestra abajo cuando no hay lo que se pidió: que se entienda de un vistazo. */
+function explicarSugerencias(s: Sugerencias<Propiedad>, b: BusquedaInterpretada): string {
+  const lugar = b.lugares?.map((l) => l.nombre).join(" y ") ?? "";
+  switch (s.motivo) {
+    case "cerca": {
+      const km = Math.max(1, Math.round(s.km ?? 0));
+      return `Lo más cercano está a ${km} km de ${lugar}. Te lo mostramos abajo; si querés, te avisamos cuando entre algo ahí.`;
+    }
+    case "menos-detalles":
+      return `Abajo, lo que sí tenemos en ${lugar}, aunque no cumpla todo. Si querés, te avisamos cuando entre.`;
+    case "mismo-lugar":
+      return `Abajo, otras propiedades en ${lugar}. Si querés, te avisamos cuando entre una como la que buscás.`;
+    case "otras-zonas":
+      return "Abajo te mostramos opciones en otras zonas. Si querés, te avisamos cuando entre una.";
+    default:
+      return "Abajo te mostramos las destacadas. Si querés, te avisamos cuando entre una.";
+  }
 }
 
 export function PropiedadesConMapa({
@@ -85,39 +110,42 @@ export function PropiedadesConMapa({
     return r;
   }, [hayBusqueda, busqueda, catalogo]);
 
+  // "Aproximado" con un lugar dicho SÍ es un resultado: queda ahí y falta algún detalle que no
+  // figura en la ficha ("lote en moreno norte"). Sin lugar, es cualquier cosa parecida.
+  // "Mención" no: la calle se llama Belgrano, pero no queda en Belgrano.
+  const sirve = encontrado
+    && encontrado.nivel !== "nada"
+    && encontrado.nivel !== "mencion"
+    && (encontrado.nivel !== "aproximado" || !!busqueda.lugares?.length);
   const resultados = !hayBusqueda
     ? destacadas
     : !encontrado
       ? null // todavía bajando
-      : encontrado.nivel === "aproximado" || encontrado.nivel === "nada"
-        ? []
-        : encontrado.items;
+      : sirve
+        ? encontrado.items
+        : SIN_RESULTADOS;
 
   const sinResultados = hayBusqueda && resultados !== null && resultados.length === 0;
 
   // SIN RESULTADOS: en vez de una lista vacía, otras parecidas (Nacho, 09/10: "que te diga
-  // en el cartel rojo che no hay, y abajo mirá otras"). Se afloja la búsqueda de a un
-  // criterio: primero el mismo tipo en cualquier zona ("casa en venta" en otro barrio),
-  // después la misma zona con cualquier tipo, después solo la operación. Si nada de eso
-  // da, las destacadas.
+  // en el cartel rojo che no hay, y abajo mirá otras"). Qué es "parecida" lo decide el motor
+  // (`sugerir`): lo mismo cerca, u otra cosa en ese lugar. Hasta el 02/01/2027 el primer
+  // intento era "mismo tipo en cualquier zona": "lote en Morón" llenaba el mapa con los 35
+  // lotes del país y parecía que el buscador no filtraba (reclamo de Máximo).
   const sugeridas = useMemo(() => {
     if (!sinResultados || !catalogo) return null;
-    // Primero, las que cumplen la MAYORÍA de lo pedido (el motor ya las trajo como "aproximado").
-    if (encontrado?.nivel === "aproximado" && encontrado.items.length) return { lista: encontrado.items, parecidas: true };
-    const { operacion, tipo, texto } = busqueda;
-    const base = { resto: "", correcciones: [] };
-    const intentos: BusquedaInterpretada[] = [
-      { ...base, operacion, tipo, texto: "" },
-      { ...base, operacion, texto },
-      { ...base, operacion, texto: "" },
-    ];
-    for (const intento of intentos) {
-      // Un intento sin ningún criterio traería todo: para eso están las destacadas.
-      if (!(intento.operacion || intento.tipo || intento.texto)) continue;
-      const parecidas = catalogo.filter((p) => coincideBusqueda(intento, datosBuscables(p)));
-      if (parecidas.length > 0) return { lista: ordenar(parecidas), parecidas: true };
-    }
-    return { lista: destacadas, parecidas: false };
+    // Sin lugar dicho, las que cumplen la MAYORÍA de las palabras (el motor ya las trajo).
+    if (encontrado?.nivel === "aproximado" && encontrado.items.length)
+      return { lista: encontrado.items, enMapa: true, detalle: "Abajo te mostramos otras parecidas. Si querés, te avisamos cuando entre una." };
+    const s = sugerir(catalogo, busqueda, (p) => datosBuscables(p));
+    if (s.motivo === "ninguna") return { lista: destacadas, enMapa: false, detalle: explicarSugerencias(s, busqueda) };
+    return {
+      // "Cerca" ya viene ordenado por distancia; el resto, por vidriera.
+      lista: s.motivo === "cerca" ? s.items : ordenar(s.items),
+      // Lo de otras zonas va en la lista, pero no en el mapa: serían pines en todo el país.
+      enMapa: s.motivo !== "otras-zonas",
+      detalle: explicarSugerencias(s, busqueda),
+    };
   }, [sinResultados, catalogo, busqueda, destacadas, encontrado]);
 
   const lista = sinResultados ? sugeridas?.lista ?? null : resultados;
@@ -128,7 +156,7 @@ export function PropiedadesConMapa({
   // que no tenían nada que ver, como si el filtro no anduviera.
   const visibles = useMemo(() => {
     if (!hayBusqueda) return null;
-    if (sugeridas) return new Set(sugeridas.parecidas ? sugeridas.lista.map((p) => p.id) : []);
+    if (sugeridas) return new Set(sugeridas.enMapa ? sugeridas.lista.map((p) => p.id) : []);
     // Con el catálogo ya bajado, el mapa muestra EXACTAMENTE lo de la lista (incluye lo que se
     // encontró en la descripción, que los pines no traen); antes, lo que dan los pines.
     if (resultados) return new Set(resultados.map((p) => p.id));
@@ -145,6 +173,11 @@ export function PropiedadesConMapa({
   // Lo que dice la banda roja según el momento: sin búsqueda, buscando, con resultados o
   // sin resultados (y en ese caso, la opción de que le avisen por WhatsApp: es un lead).
   const fraseLimpia = fraseDiferida.trim();
+  // "Moreno" es la localidad y también el partido: se ven las dos, primero la localidad, y se dice.
+  const enLocalidad = resultados && busqueda.lugares?.length === 1 ? cuantasEnLaLocalidad(busqueda, resultados.map((p) => datosBuscables(p))) : 0;
+  const ordenDicho = resultados && enLocalidad > 0 && enLocalidad < resultados.length
+    ? ` Primero ${enLocalidad === 1 ? "la" : `las ${enLocalidad}`} de ${busqueda.lugares![0].nombre}; después, las del resto del partido.`
+    : "";
   const banda = !hayBusqueda
     ? {
         icono: Home,
@@ -158,7 +191,7 @@ export function PropiedadesConMapa({
         ? {
             icono: SearchX,
             titulo: `Por ahora no tenemos “${fraseLimpia}”`,
-            detalle: "Abajo te mostramos otras parecidas. Si querés, te avisamos cuando entre una.",
+            detalle: sugeridas?.detalle ?? "Abajo te mostramos otras parecidas. Si querés, te avisamos cuando entre una.",
             accion: {
               href: waLink(
                 AGENCIA.whatsapp,
@@ -171,7 +204,7 @@ export function PropiedadesConMapa({
         : {
             icono: Search,
             titulo: `${resultados.length} ${resultados.length === 1 ? "propiedad" : "propiedades"} para “${fraseLimpia}”`,
-            detalle: `Filtramos por ${describir(busqueda)}. Tocá cualquiera para ver la ficha.`,
+            detalle: `Filtramos por ${describir(busqueda)}.${ordenDicho} Tocá cualquiera para ver la ficha.`,
             accion: { href: destinoCatalogo, texto: "Ver en el catálogo", externo: false },
           };
   const IconoBanda = banda.icono;

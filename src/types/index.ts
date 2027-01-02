@@ -86,6 +86,8 @@ export interface Propiedad {
   alquiler_temporal?: boolean;
   tags: string[]; // amenities + servicios, ya en español ("Parrilla", "Gas Natural"...)
   tiene_video?: boolean;
+  /** Solo en el catálogo: comodidades que nombra la descripción, que ahí no viaja entera. */
+  comodidades_texto?: string;
   /** Videos de YouTube de la ficha (propiedades.videos). */
   videos?: VideoPropiedad[];
   orientacion?: string;

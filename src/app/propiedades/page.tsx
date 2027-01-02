@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getPropiedades } from "@/lib/supabase/queries";
 import { CatalogoBrowser } from "@/components/propiedades/catalogo-browser";
-import { opcionesUnicas, tiposDelStock } from "@/lib/buscador";
+import { comodidadesEnTexto, opcionesUnicas, tiposDelStock } from "@/lib/buscador";
 
 // ISR REAL: el catálogo se regenera cada 120s y se sirve del CDN.
 // OJO — acá NO se lee `searchParams`: leerlo volvía la ruta DINÁMICA (un
@@ -44,6 +44,9 @@ export default async function PropiedadesPage() {
   const livianas = todas.map((p) => ({
     ...p,
     descripcion: "",
+    // Sin la descripción, "casa con pileta" daba menos acá que en la home: viajan solo las
+    // comodidades que nombra (unas palabras, no el texto entero).
+    comodidades_texto: comodidadesEnTexto(p.descripcion) || undefined,
     location_full: undefined,
     fotos: p.fotos.map((f) => (f.url ? { ...f, thumbnail: undefined } : f)),
   }));

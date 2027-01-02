@@ -10,15 +10,18 @@ import PropertyCard from "@/components/propiedades/property-card";
 import { labelOperacion } from "@/lib/format";
 import {
   buscarEn,
+  busquedaVacia,
   crearVocabulario,
   datosBuscables,
   describirBusqueda,
   esDelTipo,
   interpretarBusqueda,
   normalizar,
+  sugerir,
   type BusquedaInterpretada,
   type DatosBuscables,
   type NivelBusqueda,
+  type Sugerencias,
   type Vocabulario,
 } from "@/lib/buscador";
 import type { Propiedad } from "@/types";
@@ -145,6 +148,31 @@ interface Filtrado {
   busqueda: BusquedaInterpretada | null;
 }
 
+/** La frase, sin las partes que se eligieron a mano en los desplegables (esas mandan). */
+function sinLoElegido(b: BusquedaInterpretada, f: Filters): BusquedaInterpretada {
+  return {
+    ...b,
+    operacion: f.operacion !== "all" ? undefined : b.operacion,
+    tipo: f.tipo !== "all" ? undefined : b.tipo,
+    lugares: f.barrio !== "all" ? undefined : b.lugares,
+    ambientes: f.ambientes !== "all" ? undefined : b.ambientes,
+    dormitorios: f.dormitorios !== "all" ? undefined : b.dormitorios,
+    banos: f.banos !== "all" ? undefined : b.banos,
+  };
+}
+
+/** Lo que pide la persona en total (frase + desplegables), para sugerir cuando no hay. */
+function pedidoCompleto(f: Filters, vocabulario: Vocabulario): BusquedaInterpretada {
+  const b = sinLoElegido(interpretarBusqueda(f.q, vocabulario), f);
+  const lugar = f.barrio !== "all" ? interpretarBusqueda(f.barrio, vocabulario).lugares : b.lugares;
+  return {
+    ...b,
+    operacion: f.operacion !== "all" ? f.operacion : b.operacion,
+    tipo: f.tipo !== "all" ? f.tipo : b.tipo,
+    lugares: lugar,
+  };
+}
+
 function filtrar(
   items: Propiedad[],
   f: Filters,
@@ -155,13 +183,14 @@ function filtrar(
   let r = indexed;
 
   // Búsqueda libre: el MISMO motor que el CRM y la home (16/11, lib/buscador.ts): corrige
-  // errores de tipeo con el vocabulario del stock, entiende tipo, operación, ambientes,
+  // errores de tipeo con el vocabulario del stock, entiende tipo, operación, lugar, ambientes,
   // precio y comodidades ("casa con pileta hasta 120 mil"), y ordena por relevancia.
+  // Un desplegable tocado le gana a la frase: "lote en moreno" + Tipo: Casa son casas en Moreno.
   let nivel: NivelBusqueda = "todo";
   let busqueda: BusquedaInterpretada | null = null;
   const relevancia = new Map<Propiedad, number>();
   if (f.q.trim()) {
-    const res = buscarEn(r, f.q, ({ p }) => datosDe(p), vocabulario);
+    const res = buscarEn(r, sinLoElegido(interpretarBusqueda(f.q, vocabulario), f), ({ p }) => datosDe(p), vocabulario);
     nivel = res.nivel;
     busqueda = res.interpretacion;
     r = res.items;
@@ -216,13 +245,25 @@ function filtrar(
       case "nuevas":
         return a.index - b.index; // orden original del server (updated_at desc)
       default: // destacadas — o, si hay búsqueda con texto, lo más relevante primero
-        if (busqueda?.texto) return (relevancia.get(a.p) ?? 0) - (relevancia.get(b.p) ?? 0);
+        if (busqueda && (busqueda.texto || busqueda.lugares || busqueda.superficie != null))
+          return (relevancia.get(a.p) ?? 0) - (relevancia.get(b.p) ?? 0);
         return Number(b.p.destacada_web) - Number(a.p.destacada_web) || a.index - b.index;
     }
   });
 
   return { items: sorted.map(({ p }) => p), nivel, busqueda };
 }
+
+function explicarCatalogo(s: Sugerencias<Propiedad>, b: BusquedaInterpretada): string {
+  const lugar = b.lugares?.map((l) => l.nombre).join(" y ") ?? "";
+  if (s.motivo === "cerca") return `Lo más cercano está a ${Math.max(1, Math.round(s.km ?? 0))} km de ${lugar}. Te lo dejamos acá abajo.`;
+  if (s.motivo === "menos-detalles") return `Abajo, lo que sí tenemos en ${lugar}, aunque no cumpla todo.`;
+  if (s.motivo === "mismo-lugar") return `Abajo, otras propiedades en ${lugar}.`;
+  return "Abajo te dejamos opciones en otras zonas.";
+}
+
+/** Cuántas sugeridas se muestran cuando no hay resultados. */
+const SUGERIDAS_SIN_RESULTADOS = 6;
 
 export function CatalogoBrowser({
   propiedades,
@@ -264,13 +305,34 @@ export function CatalogoBrowser({
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
   }, []);
 
+  // Lo buscable de cada propiedad se calcula UNA vez por catálogo, y el vocabulario para
+  // corregir errores de tipeo sale de esos mismos datos (barrios, calles, títulos reales).
+  const datos = useMemo(() => new Map(propiedades.map((p) => [p, datosBuscables(p)])), [propiedades]);
+  const vocabulario = useMemo(() => crearVocabulario(Array.from(datos.values())), [datos]);
+
   const set = useCallback((key: keyof Filters, value: string) => {
     // Updater PURO: nada de side effects acá. Antes llamaba a sync() adentro
     // y eso corre DURANTE el render — Next parchea history.replaceState para
     // sincronizar su Router, así que explotaba con "Cannot update Router while
     // rendering CatalogoBrowser" (y en StrictMode disparaba doble).
-    setF((prev) => ({ ...prev, [key]: value }));
-  }, []);
+    if (key !== "q") {
+      setF((prev) => ({ ...prev, [key]: value }));
+      return;
+    }
+    // Una frase nueva suelta los desplegables que ella misma nombra: después de "lote en moreno",
+    // escribir "casa en merlo" daba 0 porque Tipo seguía en Terreno (visto el 02/01/2027).
+    const b = interpretarBusqueda(value, vocabulario);
+    setF((prev) => ({
+      ...prev,
+      q: value,
+      operacion: b.operacion ? "all" : prev.operacion,
+      tipo: b.tipo ? "all" : prev.tipo,
+      barrio: b.lugares?.length ? "all" : prev.barrio,
+      ambientes: b.ambientes ? "all" : prev.ambientes,
+      dormitorios: b.dormitorios ? "all" : prev.dormitorios,
+      banos: b.banos ? "all" : prev.banos,
+    }));
+  }, [vocabulario]);
 
   const limpiar = useCallback(() => {
     setF(FILTROS_VACIOS);
@@ -298,17 +360,10 @@ export function CatalogoBrowser({
   // DEEP-LINKS SIN SERVIDOR: la página ahora es ESTÁTICA (se sirve del CDN,
   // sin leer searchParams — leerlos la volvía dinámica y cada visita pagaba
   // un render en el server). Los filtros de la URL (form del hero, links
-  // compartidos) se aplican acá, una sola vez tras el mount. La frase libre
-  // `q` pasa por interpretarBusqueda igual que antes ("casa en venta" →
-  // tipo + operación); los params explícitos tienen prioridad.
-  // Lo buscable de cada propiedad se calcula UNA vez por catálogo, y el vocabulario para
-  // corregir errores de tipeo sale de esos mismos datos (barrios, calles, títulos reales).
-  const datos = useMemo(() => new Map(propiedades.map((p) => [p, datosBuscables(p)])), [propiedades]);
-  const vocabulario = useMemo(() => crearVocabulario(Array.from(datos.values())), [datos]);
-
-  // 24/11: la frase de la URL se interpreta CON el vocabulario del stock. Sin él, la corrección
-  // de tipeo no conocía las zonas y "lote moreno" (desde el buscador de la home) se volvía
-  // "mono" + Terreno: cero resultados. Se aplica una sola vez.
+  // compartidos) se aplican acá, una sola vez tras el mount.
+  // La frase `q` queda ENTERA en la caja (02/01/2027). Antes se repartía en los desplegables
+  // ("lote en moreno" → Tipo: Terreno + "moreno") y la búsqueda siguiente arrastraba lo que la
+  // persona nunca había tocado. Lo que se entendió se muestra arriba de los resultados.
   const urlAplicada = useRef(false);
   useEffect(() => {
     if (urlAplicada.current) return;
@@ -318,19 +373,14 @@ export function CatalogoBrowser({
     // Un parámetro vacío (`tipo=`) es "sin filtro", no "igual a nada": el form del
     // hero los mandaba así y el catálogo quedaba en cero resultados (08/10).
     const param = (clave: string) => sp.get(clave)?.trim() || null;
-    const interpretada = interpretarBusqueda(param("q") ?? "", vocabulario);
     setF((prev) => ({
       ...prev,
-      // Tipo, operación, ambientes y dormitorios pasan a sus selects (16/11: ambientes ya
-      // tiene select propio); en la frase queda solo el texto libre.
-      // `resto` y no `texto`: conserva precio y comodidades ("con pileta hasta 100 mil"), que no
-      // tienen select propio y se perdían al repartir la frase.
-      q: interpretada.resto,
-      operacion: param("operacion") ?? interpretada.operacion ?? prev.operacion,
-      tipo: param("tipo") ?? interpretada.tipo ?? prev.tipo,
+      q: param("q") ?? prev.q,
+      operacion: param("operacion") ?? prev.operacion,
+      tipo: param("tipo") ?? prev.tipo,
       barrio: param("barrio") ?? prev.barrio,
-      ambientes: param("ambientes") ?? (interpretada.ambientes ? String(interpretada.ambientes) : prev.ambientes),
-      dormitorios: param("dormitorios") ?? (interpretada.dormitorios ? String(interpretada.dormitorios) : prev.dormitorios),
+      ambientes: param("ambientes") ?? prev.ambientes,
+      dormitorios: param("dormitorios") ?? prev.dormitorios,
       banos: param("banos") ?? prev.banos,
       precio_min: param("precio_min") ?? prev.precio_min,
       precio_max: param("precio_max") ?? prev.precio_max,
@@ -338,13 +388,19 @@ export function CatalogoBrowser({
       superficie_min: param("superficie_min") ?? prev.superficie_min,
       orden: param("orden") ?? prev.orden,
     }));
-  }, [vocabulario]);
+  }, []);
 
   const filtrado = useMemo(
     () => filtrar(propiedades, f, (p) => datos.get(p) ?? datosBuscables(p), vocabulario),
     [propiedades, f, datos, vocabulario],
   );
   const items = filtrado.items;
+
+  // Sin resultados: lo más parecido, diciendo qué es (mismo criterio que la caja de la home).
+  const sugeridas = useMemo(
+    () => (items.length ? null : sugerir(propiedades, pedidoCompleto(f, vocabulario), (p) => datos.get(p) ?? datosBuscables(p))),
+    [items.length, propiedades, f, datos, vocabulario],
+  );
 
   // Al cambiar el resultado del filtrado, reseteamos la tanda visible: el usuario
   // siempre ve la "primera página" de su nueva búsqueda desde arriba.
@@ -439,6 +495,14 @@ export function CatalogoBrowser({
           {activosCount > 0 ? " según tu búsqueda" : " disponibles"}
           {/* Lo que entendió el motor y lo que corrigió: si escribiste "moreon", que se vea que
               se buscó "moreno" y no parezca magia (ni error). */}
+          {filtrado.busqueda && !busquedaVacia(filtrado.busqueda) && filtrado.nivel !== "aproximado" && filtrado.nivel !== "mencion" && (
+            <span className="block text-sm">Entendimos: {describirBusqueda(filtrado.busqueda).join(" · ")}</span>
+          )}
+          {filtrado.nivel === "mencion" && filtrado.busqueda && (
+            <span className="block text-sm">
+              No tenemos nada en {filtrado.busqueda.lugares?.map((l) => l.nombre).join(" y ")}, pero sí con ese nombre en la calle o el título.
+            </span>
+          )}
           {filtrado.busqueda && filtrado.busqueda.correcciones.length > 0 && (
             <span className="block text-sm">
               Buscamos {filtrado.busqueda.correcciones.map((c) => `“${c.a}”`).join(", ")} (escribiste{" "}
@@ -447,7 +511,9 @@ export function CatalogoBrowser({
           )}
           {filtrado.nivel === "aproximado" && filtrado.busqueda && (
             <span className="block text-sm">
-              No hay ninguna que cumpla todo ({describirBusqueda(filtrado.busqueda).join(" · ")}): estas cumplen la mayoría.
+              {filtrado.busqueda.lugares?.length
+                ? `Son las de ${filtrado.busqueda.lugares.map((l) => l.nombre).join(" y ")}: “${filtrado.busqueda.texto}” no figura en todas las fichas.`
+                : `No hay ninguna que cumpla todo (${describirBusqueda(filtrado.busqueda).join(" · ")}): estas cumplen la mayoría.`}
             </span>
           )}
         </p>
@@ -649,14 +715,17 @@ export function CatalogoBrowser({
 
       {/* Grid (instantáneo, sin recargar) */}
       {items.length === 0 ? (
-        <div className="mt-16 flex flex-col items-center gap-4 rounded-lg border border-dashed border-border bg-muted/50 px-6 py-16 text-center">
+        <>
+        <div className={`${sugeridas?.items.length ? "mt-8 py-10" : "mt-16 py-16"} flex flex-col items-center gap-4 rounded-lg border border-dashed border-border bg-muted/50 px-6 text-center`}>
           <span className="flex size-16 items-center justify-center rounded-full bg-brand/10 text-brand">
             <SearchX className="size-8" aria-hidden="true" />
           </span>
           <div className="space-y-1.5">
             <p className="text-lg font-semibold">No encontramos propiedades con esos filtros</p>
             <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-              Probá ampliando la búsqueda o limpiando los filtros para ver todo el stock disponible.
+              {sugeridas?.items.length
+                ? explicarCatalogo(sugeridas, pedidoCompleto(f, vocabulario))
+                : "Probá ampliando la búsqueda o limpiando los filtros para ver todo el stock disponible."}
             </p>
           </div>
           {hasFilters && (
@@ -669,6 +738,16 @@ export function CatalogoBrowser({
             </button>
           )}
         </div>
+        {sugeridas && sugeridas.items.length > 0 && (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {sugeridas.items.slice(0, SUGERIDAS_SIN_RESULTADOS).map((p) => (
+              <div key={p.id} className="h-full">
+                <PropertyCard propiedad={p} />
+              </div>
+            ))}
+          </div>
+        )}
+        </>
       ) : (
         <>
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
